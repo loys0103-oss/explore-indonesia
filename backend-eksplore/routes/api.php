@@ -2,6 +2,10 @@
 
 use App\Http\Controllers\Api\AktivitasController;
 use App\Http\Controllers\Api\DestinasiController;
+use App\Http\Controllers\Api\KulinerController;
+use App\Http\Controllers\Api\PembayaranController;
+use App\Http\Controllers\Api\PromoController;
+use App\Http\Controllers\Api\TipsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +18,17 @@ Route::apiResource('destinasi', DestinasiController::class)
 // GET/PUT/PATCH/DELETE /api/aktivitas/{aktivitas}
 Route::apiResource('aktivitas', AktivitasController::class)
     ->parameters(['aktivitas' => 'aktivitas']);
+
+// Kuliner, Tips, Pembayaran, Promo — pola alamatnya sama seperti di atas:
+// GET /api/{tabel}, POST /api/{tabel}, GET/PUT/PATCH/DELETE /api/{tabel}/{id}
+Route::apiResource('kuliner', KulinerController::class)
+    ->parameters(['kuliner' => 'kuliner']);
+Route::apiResource('tips', TipsController::class)
+    ->parameters(['tips' => 'tips']);
+Route::apiResource('pembayaran', PembayaranController::class)
+    ->parameters(['pembayaran' => 'pembayaran']);
+Route::apiResource('promo', PromoController::class)
+    ->parameters(['promo' => 'promo']);
 
 Route::get('/user', function (Request $request) {
     return $request->user();

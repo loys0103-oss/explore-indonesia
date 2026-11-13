@@ -217,7 +217,7 @@
      API Laravel (database Supabase).
    - Tabel lain masih disimpan di browser (localStorage).
    ========================================================= */
-const DI_SERVER = ['destinasi', 'aktivitas'];   // tabel yang sudah pindah ke Laravel
+const DI_SERVER = ['destinasi', 'aktivitas', 'kuliner', 'tips', 'pembayaran', 'promo'];   // tabel yang sudah pindah ke Laravel
 const API_DASAR = '/api';          // alamat API (satu server dengan halaman admin ini)
 const KUNCI = 'eksplore_admin_v1';
 let memoriCadangan = null;
@@ -746,6 +746,8 @@ function bukaForm(kunci, id){
           DB[kunci] = DB[kunci].map(x => x.id===lama.id ? dariServer : x);
           toast('Perubahan disimpan');
         } else {
+          // Nilai bawaan untuk data baru (mis. promo: terpakai 0, aktif true) ikut dikirim.
+          Object.entries(m.bawaan||{}).forEach(([k,v])=>{ if(hasil[k]===undefined) hasil[k] = typeof v==='function'?v():v; });
           const dariServer = await api('POST', `/${kunci}`, hasil);
           DB[kunci].unshift(dariServer);
           toast(m.label+' berhasil ditambahkan');
@@ -789,7 +791,17 @@ function hapus(kunci,id){
   };
 }
 
-function ubahSaklar(kunci,id,nilai){ DB[kunci].find(x=>x.id===id).aktif = nilai; simpan(); toast(nilai?'Diaktifkan':'Dinonaktifkan'); }
+async function ubahSaklar(kunci,id,nilai){
+  const d = DB[kunci].find(x=>x.id===id);
+  // Tabel DI_SERVER: kirim nilai saklar ke API. Kalau gagal, saklar dikembalikan ke posisi semula.
+  if(diServer(kunci)){
+    try{ Object.assign(d, await api('PATCH', `/${kunci}/${id}`, {aktif:nilai})); }
+    catch(err){ toast('Gagal menyimpan: '+err.message); gambarTabel(kunci); return; }
+    toast(nilai?'Diaktifkan':'Dinonaktifkan');
+    return;
+  }
+  d.aktif = nilai; simpan(); toast(nilai?'Diaktifkan':'Dinonaktifkan');
+}
 function ubahStatus(kunci,id,status){ DB[kunci].find(x=>x.id===id).status = status; simpan(); gambarTabel(kunci); toast('Status: '+status); }
 
 /* =========================================================
