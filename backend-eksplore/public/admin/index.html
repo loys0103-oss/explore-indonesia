@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Eksplore Indonesia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ====== WARNA & UKURAN UTAMA (ganti di sini agar sama dengan Figma) ====== */
+  :root{
+    --primer:#0B7A75;        /* hijau laut */
+    --primer-tua:#075955;
+    --primer-muda:#E3F3F1;
+    --aksen:#F2994A;         /* oranye pasir / sunset */
+    --latar:#F5F7F6;
+    --kartu:#FFFFFF;
+    --teks:#17312F;
+    --teks-pudar:#6B7F7D;
+    --garis:#E2E8E7;
+    --merah:#D64545; --merah-muda:#FDECEC;
+    --kuning:#B7791F; --kuning-muda:#FFF4DE;
+    --biru:#2B6CB0; --biru-muda:#E6F0FB;
+    --hijau:#2F855A; --hijau-muda:#E5F5EC;
+    --abu:#5A6B69; --abu-muda:#EEF1F0;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;background:var(--latar);color:var(--teks);font-size:14px}
+  button,input,select,textarea{font-family:inherit;font-size:14px}
+  .tersembunyi{display:none !important}
+
+  /* ====== LOGIN ====== */
+  #halamanLogin{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
+  .login-kiri{background:linear-gradient(160deg,var(--primer) 0%,var(--primer-tua) 70%);color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+  .login-kiri::after{content:"";position:absolute;right:-120px;bottom:-120px;width:380px;height:380px;border-radius:50%;background:rgba(242,153,74,.25)}
+  .login-kiri h1{font-size:40px;line-height:1.15;font-weight:800;max-width:420px}
+  .login-kiri p{opacity:.85;margin-top:14px;max-width:400px;line-height:1.6}
+  .login-kanan{display:flex;align-items:center;justify-content:center;padding:40px}
+  .kotak-login{width:100%;max-width:380px}
+  .kotak-login h2{font-size:24px;margin-bottom:6px}
+  .kotak-login .pudar{color:var(--teks-pudar);margin-bottom:26px}
+  .petunjuk{background:var(--primer-muda);color:var(--primer-tua);padding:10px 12px;border-radius:10px;font-size:13px;margin-top:16px;line-height:1.5}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+  .logo-bulat{width:36px;height:36px;border-radius:10px;background:var(--aksen);display:grid;place-items:center;color:#fff;font-weight:800}
+
+  /* ====== KERANGKA ADMIN ====== */
+  #halamanAdmin{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+  .samping{background:var(--primer-tua);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+  .samping .logo{padding:0 8px 22px}
+  .judul-grup{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;padding:14px 10px 6px}
+  .menu{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;cursor:pointer;color:rgba(255,255,255,.82);font-weight:500;border:none;background:none;width:100%;text-align:left}
+  .menu:hover{background:rgba(255,255,255,.08);color:#fff}
+  .menu.aktif{background:#fff;color:var(--primer-tua);font-weight:700}
+  .menu svg{width:18px;height:18px;flex:none}
+  .lencana-menu{margin-left:auto;background:var(--aksen);color:#fff;font-size:11px;padding:1px 8px;border-radius:20px;font-weight:700}
+
+  .utama{padding:26px 32px 48px;min-width:0}
+  .atas{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;gap:16px}
+  .atas h1{font-size:24px;font-weight:800}
+  .atas .sub{color:var(--teks-pudar);margin-top:3px}
+  .profil-admin{display:flex;align-items:center;gap:10px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--aksen);color:#fff;display:grid;place-items:center;font-weight:700}
+
+  /* ====== KOMPONEN ====== */
+  .kartu{background:var(--kartu);border:1px solid var(--garis);border-radius:var(--radius);padding:20px}
+  .grid-stat{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+  .stat .label{color:var(--teks-pudar);font-size:13px}
+  .stat .angka{font-size:26px;font-weight:800;margin-top:6px}
+  .stat .ket{font-size:12px;color:var(--hijau);margin-top:4px}
+  .grid-2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px}
+  .kartu h3{font-size:16px;margin-bottom:14px}
+
+  .tombol{border:none;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .tombol-utama{background:var(--primer);color:#fff}.tombol-utama:hover{background:var(--primer-tua)}
+  .tombol-garis{background:#fff;color:var(--teks);border:1px solid var(--garis)}.tombol-garis:hover{background:var(--abu-muda)}
+  .tombol-merah{background:var(--merah-muda);color:var(--merah)}
+  .tombol-kecil{padding:6px 10px;font-size:12.5px;border-radius:8px}
+  .tombol-penuh{width:100%;justify-content:center;padding:12px}
+
+  .bidang{margin-bottom:14px}
+  .bidang label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+  .bidang input,.bidang select,.bidang textarea{width:100%;padding:10px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff;color:var(--teks);outline:none}
+  .bidang input:focus,.bidang select:focus,.bidang textarea:focus{border-color:var(--primer);box-shadow:0 0 0 3px var(--primer-muda)}
+  .bidang textarea{min-height:84px;resize:vertical}
+  .salah{color:var(--merah);font-size:13px;margin-top:10px;min-height:18px}
+
+  .alat{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  .cari{flex:1;min-width:220px;padding:10px 14px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+  .alat select{padding:10px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+
+  .bungkus-tabel{overflow:auto;border:1px solid var(--garis);border-radius:var(--radius);background:#fff}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--teks-pudar);background:#FAFBFB;padding:12px 14px;border-bottom:1px solid var(--garis);white-space:nowrap}
+  td{padding:12px 14px;border-bottom:1px solid var(--garis);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#FBFDFC}
+  .tebal{font-weight:700}
+  .kecil{font-size:12px;color:var(--teks-pudar);margin-top:2px}
+  .aksi{display:flex;gap:6px;justify-content:flex-end}
+  .kosong{text-align:center;color:var(--teks-pudar);padding:36px}
+
+  .pil{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap}
+  .pil-hijau{background:var(--hijau-muda);color:var(--hijau)}
+  .pil-kuning{background:var(--kuning-muda);color:var(--kuning)}
+  .pil-biru{background:var(--biru-muda);color:var(--biru)}
+  .pil-merah{background:var(--merah-muda);color:var(--merah)}
+  .pil-abu{background:var(--abu-muda);color:var(--abu)}
+  .pil-primer{background:var(--primer-muda);color:var(--primer-tua)}
+
+  .saklar{position:relative;width:40px;height:22px;display:inline-block}
+  .saklar input{opacity:0;width:0;height:0}
+  .saklar span{position:absolute;inset:0;background:#CBD5D3;border-radius:22px;cursor:pointer;transition:.2s}
+  .saklar span::before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .saklar input:checked+span{background:var(--primer)}
+  .saklar input:checked+span::before{transform:translateX(18px)}
+
+  /* grafik batang sederhana */
+  .grafik{display:flex;align-items:flex-end;gap:12px;height:190px;padding-top:10px}
+  .batang-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .batang{width:100%;max-width:38px;background:var(--primer);border-radius:6px 6px 0 0;min-height:4px;position:relative}
+  .batang:hover{background:var(--aksen)}
+  .batang .nilai{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--teks)}
+  .batang-wrap .bln{font-size:12px;color:var(--teks-pudar)}
+  .daftar-mini{list-style:none}
+  .daftar-mini li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed var(--garis)}
+  .daftar-mini li:last-child{border-bottom:none}
+  .progres{height:8px;background:var(--abu-muda);border-radius:8px;overflow:hidden;margin-top:6px}
+  .progres div{height:100%;background:var(--aksen)}
+
+  /* modal */
+  .latar-modal{position:fixed;inset:0;background:rgba(10,30,28,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
+  .modal{background:#fff;border-radius:18px;width:100%;max-width:560px;padding:24px}
+  .modal-atas{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .modal-atas h3{font-size:18px}
+  .tutup{border:none;background:var(--abu-muda);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px}
+  .modal-bawah{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+  .dua-kolom{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  .baris-detail{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--garis);gap:12px}
+  .baris-detail span:first-child{color:var(--teks-pudar)}
+  .baris-detail span:last-child{font-weight:600;text-align:right}
+
+  .notif-toast{position:fixed;right:24px;bottom:24px;background:var(--teks);color:#fff;padding:12px 18px;border-radius:12px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.2);transition:.3s;opacity:0;transform:translateY(10px);pointer-events:none}
+  .notif-toast.muncul{opacity:1;transform:none}
+
+  .bintang{color:var(--aksen);letter-spacing:1px}
+  .menu-hp{display:none}
+
+  @media (max-width:1100px){.grid-stat{grid-template-columns:repeat(2,1fr)}.grid-2{grid-template-columns:1fr}}
+  @media (max-width:860px){
+    #halamanLogin{grid-template-columns:1fr}.login-kiri{display:none}
+    #halamanAdmin{grid-template-columns:1fr}
+    .samping{position:fixed;left:0;top:0;z-index:40;width:250px;transform:translateX(-100%);transition:.25s}
+    .samping.buka{transform:none}
+    .menu-hp{display:inline-flex}
+    .utama{padding:18px}
+    .dua-kolom{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== HALAMAN LOGIN ===================== -->
+<div id="halamanLogin">
+  <div class="login-kiri">
+    <div class="logo"><div class="logo-bulat">EI</div> Eksplore Indonesia</div>
+    <div>
+      <h1>Kelola wisata nusantara dari satu tempat.</h1>
+      <p>Panel admin untuk mengatur destinasi, aktivitas, kuliner, pemesanan tiket, dan pembayaran aplikasi Eksplore Indonesia.</p>
+    </div>
+    <div style="opacity:.6;font-size:13px">© 2026 Eksplore Indonesia</div>
+  </div>
+  <div class="login-kanan">
+    <form class="kotak-login" id="formLogin">
+      <h2>Masuk Admin</h2>
+      <p class="pudar">Silakan masuk sebagai Admin Utama.</p>
+      <div class="bidang"><label>Email</label><input id="loginEmail" type="email" placeholder="admin@eksploreindonesia.id" required></div>
+      <div class="bidang"><label>Kata Sandi</label><input id="loginSandi" type="password" placeholder="••••••••" required></div>
+      <button class="tombol tombol-utama tombol-penuh" type="submit">Masuk</button>
+      <div class="salah" id="loginSalah"></div>
+      <div class="petunjuk"><b>Akun contoh:</b><br>Email: admin@eksploreindonesia.id<br>Sandi: admin123</div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== HALAMAN ADMIN ===================== -->
+<div id="halamanAdmin" class="tersembunyi">
+  <aside class="samping" id="samping">
+    <div class="logo"><div class="logo-bulat">EI</div> Admin Eksplore</div>
+    <div id="daftarMenu"></div>
+    <div class="judul-grup">Akun</div>
+    <button class="menu" id="tombolKeluar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Keluar</button>
+  </aside>
+
+  <main class="utama">
+    <div class="atas">
+      <div style="display:flex;gap:12px;align-items:center">
+        <button class="tombol tombol-garis menu-hp" id="tombolMenuHp">☰</button>
+        <div><h1 id="judulHalaman">Dashboard</h1><div class="sub" id="subHalaman"></div></div>
+      </div>
+      <div class="profil-admin">
+        <div style="text-align:right"><div class="tebal">Admin Utama</div><div class="kecil">admin@eksploreindonesia.id</div></div>
+        <div class="avatar">AU</div>
+      </div>
+    </div>
+    <div id="isi"></div>
+  </main>
+</div>
+
+<div id="tempatModal"></div>
+<div class="notif-toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   1. PENYIMPANAN DATA
+   - Tabel yang terdaftar di DI_SERVER diambil & disimpan lewat
+     API Laravel (database Supabase).
+   - Tabel lain masih disimpan di browser (localStorage).
+   ========================================================= */
+const DI_SERVER = ['destinasi'];   // tabel yang sudah pindah ke Laravel
+const API_DASAR = '/api';          // alamat API (satu server dengan halaman admin ini)
+const KUNCI = 'eksplore_admin_v1';
+let memoriCadangan = null;
+function simpan(){
+  // Tabel DI_SERVER TIDAK ikut disimpan di browser, supaya tidak ada data lama yang tertinggal.
+  const lokal = {...DB};
+  DI_SERVER.forEach(k => delete lokal[k]);
+  try{ localStorage.setItem(KUNCI, JSON.stringify(lokal)); }catch(e){ memoriCadangan = JSON.stringify(lokal); }
+}
+function muat(){ try{ const s = localStorage.getItem(KUNCI); if(s) return JSON.parse(s); }catch(e){ if(memoriCadangan) return JSON.parse(memoriCadangan); } return null; }
+
+/* Data contoh — diambil dari isi desain Figma aplikasi */
+const DATA_AWAL = {
+  destinasi: [
+    {id:1, nama:'Kepulauan Raja Ampat', provinsi:'Papua Barat', kategori:'Pantai', harga:1125000, rating:4.8, status:'Aktif', populer:true, deskripsi:'Kepulauan karang eksotis dengan biodiversitas laut terbaik di dunia dan laguna pirus yang mempesona.', alamat:'Waisai, Kabupaten Raja Ampat, Papua Barat Daya'},
+    {id:2, nama:'TN Bromo Tengger Semeru', provinsi:'Jawa Timur', kategori:'Alam', harga:350000, rating:4.7, status:'Aktif', populer:true, deskripsi:'Pemandangan kaldera kawah spektakuler dan golden sunrise magis di atas lautan pasir vulkanik.', alamat:'Kabupaten Probolinggo, Jawa Timur'},
+    {id:3, nama:'Candi Borobudur', provinsi:'Jawa Tengah', kategori:'Alam', harga:50000, rating:4.8, status:'Aktif', populer:true, deskripsi:'Candi Buddha terbesar di dunia peninggalan Dinasti Syailendra dengan ribuan relief dinding bersejarah.', alamat:'Jl. Badrawati, Kawasan Candi Borobudur, Kabupaten Magelang, Jawa Tengah 56553'},
+    {id:4, nama:'Labuan Bajo & P. Padar', provinsi:'Nusa Tenggara Timur', kategori:'Pantai', harga:850000, rating:4.9, status:'Aktif', populer:true, deskripsi:'Gugusan pulau eksotis habitat satwa komodo, perbukitan savana ikonis, dan keajaiban pantai.', alamat:'Labuan Bajo, Manggarai Barat, NTT'},
+    {id:5, nama:'Danau Toba & Samosir', provinsi:'Sumatera Utara', kategori:'Alam', harga:150000, rating:4.6, status:'Aktif', populer:false, deskripsi:'Danau vulkanik terbesar di Asia Tenggara dengan Pulau Samosir di tengahnya.', alamat:'Kabupaten Samosir, Sumatera Utara'},
+    {id:6, nama:'Nusa Penida', provinsi:'Bali', kategori:'Pantai', harga:250000, rating:4.7, status:'Aktif', populer:false, deskripsi:'Tebing dramatis Kelingking Beach dan spot manta di perairan biru Bali.', alamat:'Klungkung, Bali'},
+    {id:7, nama:'Taman Laut Bunaken', provinsi:'Sulawesi Utara', kategori:'Pantai', harga:450000, rating:4.7, status:'Draf', populer:false, deskripsi:'Taman laut dengan dinding karang curam dan ratusan jenis ikan tropis.', alamat:'Kota Manado, Sulawesi Utara'}
+  ],
+  aktivitas: [
+    {id:1, nama:'Snorkeling Pasir Timbul', destinasi:'Kepulauan Raja Ampat', harga:450000, kuota:20, status:'Aktif', deskripsi:'Snorkeling di perairan jernih dengan terumbu karang dangkal. Alat snorkel & pemandu termasuk.'},
+    {id:2, nama:'Diving Manta Point', destinasi:'Kepulauan Raja Ampat', harga:1500000, kuota:8, status:'Aktif', deskripsi:'Fun dive 2x penyelaman bersama manta ray. Wajib memiliki lisensi selam (min. Open Water).'},
+    {id:3, nama:'Sewa Perahu Island Hopping', destinasi:'Kepulauan Raja Ampat', harga:2500000, kuota:8, status:'Aktif', deskripsi:'Speedboat + kapten untuk keliling Piaynemo, Telaga Bintang, dan Pasir Timbul. Maks. 8 orang.'},
+    {id:4, nama:'Trekking Bukit Piaynemo', destinasi:'Kepulauan Raja Ampat', harga:0, kuota:100, status:'Aktif', deskripsi:'Naik ±320 anak tangga ke puncak panorama. Sudah termasuk tiket masuk.'},
+    {id:5, nama:'Sunrise Jeep Tour Bromo', destinasi:'TN Bromo Tengger Semeru', harga:750000, kuota:30, status:'Aktif', deskripsi:'Jeep menuju Penanjakan untuk melihat matahari terbit, lanjut kawah dan pasir berbisik.'},
+    {id:6, nama:'Borobudur Heritage Walk', destinasi:'Candi Borobudur', harga:150000, kuota:40, status:'Aktif', deskripsi:'Tur jalan kaki bersama pemandu mengenal relief dan sejarah candi.'}
+  ],
+  kuliner: [
+    {id:1, nama:'Warung Tengger Asli', destinasi:'TN Bromo Tengger Semeru', jenis:'Masakan Tradisional', hargaRata:35000, jamBuka:'06.00 - 20.00', rating:4.6, status:'Aktif'},
+    {id:2, nama:'Bakso Hangat Bromo', destinasi:'TN Bromo Tengger Semeru', jenis:'Bakso & Mie', hargaRata:25000, jamBuka:'07.00 - 21.00', rating:4.5, status:'Aktif'},
+    {id:3, nama:'Cafe & Resto Bromo Hillside', destinasi:'TN Bromo Tengger Semeru', jenis:'Kafe & Resto', hargaRata:75000, jamBuka:'08.00 - 22.00', rating:4.7, status:'Aktif'}
+  ],
+  pemesanan: [
+    {id:1, kode:'#RB123456', nama:'Ivana', email:'ivana@email.com', hp:'+62 812-1111-2222', destinasi:'Kepulauan Raja Ampat', tglPesan:'2025-07-10', tglKunjung:'12–15 Juli 2025', jumlah:2, total:2250000, metode:'BCA Virtual Account', status:'Dikonfirmasi'},
+    {id:2, kode:'#EXP-2025-0517', nama:'Sarah Amanda', email:'sarah.amanda@email.com', hp:'+62 812-3456-7890', destinasi:'Kepulauan Raja Ampat', tglPesan:'2025-07-02', tglKunjung:'20 Juli 2025', jumlah:3, total:3325000, metode:'BCA Virtual Account', status:'Dikonfirmasi'},
+    {id:3, kode:'#EXP-2025-0521', nama:'Budi Santoso', email:'budi.santoso@email.com', hp:'+62 812-3456-7890', destinasi:'TN Bromo Tengger Semeru', tglPesan:'2025-07-11', tglKunjung:'18 Juli 2025', jumlah:2, total:1500000, metode:'QRIS', status:'Menunggu Pembayaran'},
+    {id:4, kode:'#EXP-2025-0524', nama:'Aurel Dina', email:'aurel.dina@email.com', hp:'+62 813-2222-3333', destinasi:'Candi Borobudur', tglPesan:'2025-07-12', tglKunjung:'25 Juli 2025', jumlah:4, total:200000, metode:'GoPay', status:'Menunggu Konfirmasi'},
+    {id:5, kode:'#EXP-2025-0488', nama:'Kevin Pangemanan', email:'kevin.p@email.com', hp:'+62 852-4444-5555', destinasi:'Danau Toba & Samosir', tglPesan:'2025-06-20', tglKunjung:'1 Juli 2025', jumlah:2, total:300000, metode:'Mandiri Virtual Account', status:'Dibatalkan'},
+    {id:6, kode:'#EXP-2025-0530', nama:'Michael Tumbelaka', email:'michael.t@email.com', hp:'+62 821-6666-7777', destinasi:'Taman Laut Bunaken', tglPesan:'2025-07-13', tglKunjung:'27 Juli 2025', jumlah:2, total:900000, metode:'BRI Virtual Account (BRIVA)', status:'Gagal'},
+    {id:7, kode:'#EXP-2025-0402', nama:'Rina Wulandari', email:'rina.w@email.com', hp:'+62 811-8888-9999', destinasi:'Candi Borobudur', tglPesan:'2025-05-28', tglKunjung:'5 Juni 2025', jumlah:3, total:150000, metode:'ShopeePay & OVO', status:'Selesai'}
+  ],
+  pembayaran: [
+    {id:1, nama:'BCA Virtual Account', jenis:'Virtual Account', biaya:4000, aktif:true},
+    {id:2, nama:'Mandiri Virtual Account', jenis:'Virtual Account', biaya:4000, aktif:true},
+    {id:3, nama:'BNI Virtual Account', jenis:'Virtual Account', biaya:4000, aktif:true},
+    {id:4, nama:'BRI Virtual Account (BRIVA)', jenis:'Virtual Account', biaya:4000, aktif:true},
+    {id:5, nama:'QRIS', jenis:'QR Code', biaya:0, aktif:true},
+    {id:6, nama:'GoPay', jenis:'E-Wallet', biaya:1500, aktif:true},
+    {id:7, nama:'ShopeePay & OVO', jenis:'E-Wallet', biaya:1500, aktif:false}
+  ],
+  promo: [
+    {id:1, kode:'NUSANTARA30', diskon:30, untuk:'Tur kapal phinisi & diving', berlaku:'2025-07-31', kuota:200, terpakai:84, aktif:true},
+    {id:2, kode:'DISKONPESONA', diskon:15, untuk:'Semua destinasi', berlaku:'2025-08-17', kuota:500, terpakai:212, aktif:true}
+  ],
+  notifikasi: [
+    {id:1, judul:'Pesanan dikonfirmasi', pesan:'Pesanan #EXP-2025-0517 telah dikonfirmasi. Tunjukkan kode QR di pintu masuk pelabuhan Waisai.', tujuan:'Pengguna tertentu', tanggal:'2025-07-03'},
+    {id:2, judul:'Promo Phinisi & Diving', pesan:'Gunakan kode promo NUSANTARA30 untuk pemesanan tur kapal phinisi & diving hingga akhir bulan.', tujuan:'Semua pengguna', tanggal:'2025-07-01'},
+    {id:3, judul:'Bagikan ulasanmu', pesan:'Bantu wisatawan lain dengan membagikan ulasan dan foto kenangan terbaik Anda di Candi Borobudur Heritage Walk!', tujuan:'Pengguna tertentu', tanggal:'2025-06-07'}
+  ],
+  tips: [
+    {id:1, judul:'Panduan Wisata Ramah Lingkungan', kategori:'Ramah Lingkungan', ringkasan:'Tips menjaga kelestarian terumbu karang saat snorkeling dan diving.', status:'Terbit'},
+    {id:2, judul:'Persiapan Melihat Sunrise di Bromo', kategori:'Tips Perjalanan', ringkasan:'Jam berangkat, pakaian hangat, dan barang yang wajib dibawa.', status:'Terbit'},
+    {id:3, judul:'Etika Berkunjung ke Pura dan Candi Suci', kategori:'Budaya', ringkasan:'Aturan berpakaian dan sikap saat mengunjungi tempat ibadah.', status:'Draf'}
+  ],
+  pengguna: [
+    {id:1, nama:'Sarah Amanda', email:'sarah.amanda@email.com', hp:'+62 812-3456-7890', bergabung:'2025-03-14', status:'Aktif'},
+    {id:2, nama:'Budi Santoso', email:'budi.santoso@email.com', hp:'+62 812-3456-7890', bergabung:'2025-04-02', status:'Aktif'},
+    {id:3, nama:'Ivana', email:'ivana@email.com', hp:'+62 812-1111-2222', bergabung:'2025-05-10', status:'Aktif'},
+    {id:4, nama:'Aurel Dina', email:'aurel.dina@email.com', hp:'+62 813-2222-3333', bergabung:'2025-06-01', status:'Aktif'},
+    {id:5, nama:'Kevin Pangemanan', email:'kevin.p@email.com', hp:'+62 852-4444-5555', bergabung:'2025-06-15', status:'Diblokir'}
+  ],
+  ulasan: [
+    {id:1, nama:'Rina Wulandari', destinasi:'Candi Borobudur', rating:5, komentar:'Pemandunya ramah dan penjelasan reliefnya seru sekali!', tanggal:'2025-06-07', status:'Tampil'},
+    {id:2, nama:'Sarah Amanda', destinasi:'Kepulauan Raja Ampat', rating:5, komentar:'Air lautnya jernih banget, Piaynemo wajib didatangi.', tanggal:'2025-07-22', status:'Tampil'},
+    {id:3, nama:'Akun Anonim', destinasi:'Nusa Penida', rating:1, komentar:'Promo murah klik link ini www.spam-link.xyz', tanggal:'2025-07-15', status:'Disembunyikan'}
+  ]
+};
+
+let DB = muat() || JSON.parse(JSON.stringify(DATA_AWAL));
+// Tabel lain yang belum ada di localStorage lama, diisi dari DATA_AWAL.
+Object.keys(DATA_AWAL).forEach(k => { if(!DB[k]) DB[k] = JSON.parse(JSON.stringify(DATA_AWAL[k])); });
+// Isi tabel DI_SERVER dari localStorage/DATA_AWAL dibuang. Isinya diambil dari API (muatDariServer).
+DI_SERVER.forEach(k => DB[k] = []);
+
+/* ---------- Penghubung ke API Laravel ---------- */
+const STATUS_SERVER = {};   // 'memuat' | 'siap' | 'gagal' untuk tiap tabel DI_SERVER
+const diServer = kunci => DI_SERVER.includes(kunci);
+
+// Mengirim permintaan ke API. Kalau gagal, melempar Error dengan pesan yang mudah dibaca.
+async function api(cara, alamat, isi){
+  let jawab;
+  try{
+    jawab = await fetch(API_DASAR + alamat, {
+      method: cara,
+      headers: {'Accept':'application/json', 'Content-Type':'application/json'},
+      body: isi ? JSON.stringify(isi) : undefined
+    });
+  }catch(e){ throw new Error('Tidak bisa terhubung ke server. Pastikan "php artisan serve" sedang berjalan.'); }
+  const data = await jawab.json().catch(()=>null);
+  if(!jawab.ok){
+    // Error 422 = isian tidak lolos pemeriksaan Laravel; tampilkan pesan pertamanya.
+    const pesanPertama = data && data.errors ? Object.values(data.errors)[0][0] : null;
+    throw new Error(pesanPertama || (data && data.message) || ('Server error (kode '+jawab.status+')'));
+  }
+  return data;
+}
+
+// Mengambil semua tabel DI_SERVER dari API, lalu menggambar ulang halaman.
+async function muatDariServer(){
+  await Promise.all(DI_SERVER.map(async k=>{
+    STATUS_SERVER[k] = 'memuat';
+    try{ DB[k] = await api('GET', '/'+k); STATUS_SERVER[k] = 'siap'; }
+    catch(e){ DB[k] = []; STATUS_SERVER[k] = 'gagal'; toast('Gagal memuat '+k+': '+e.message); }
+  }));
+  gambarUlang();
+}
+
+// Menggambar ulang halaman yang sedang dibuka, tanpa menghapus isian cari/filter.
+function gambarUlang(){
+  if(document.getElementById('halamanAdmin').classList.contains('tersembunyi')) return;
+  gambarMenu();
+  if(halamanAktif==='dashboard') gambarDashboard();
+  else if(document.getElementById('tempatTabel')) gambarTabel(halamanAktif);
+}
+
+/* =========================================================
+   2. FUNGSI BANTU
+   ========================================================= */
+const rupiah = n => 'Rp ' + Number(n||0).toLocaleString('id-ID');
+const tanggal = s => { if(!s) return '-'; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}); };
+const aman = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const idBaru = daftar => daftar.reduce((m,x)=>Math.max(m,x.id),0)+1;
+function toast(pesan){ const t=document.getElementById('toast'); t.textContent=pesan; t.classList.add('muncul'); clearTimeout(t._w); t._w=setTimeout(()=>t.classList.remove('muncul'),2200); }
+
+const WARNA_STATUS = {
+  'Aktif':'hijau','Terbit':'hijau','Tampil':'hijau','Dikonfirmasi':'hijau','Selesai':'biru',
+  'Menunggu Pembayaran':'kuning','Menunggu Konfirmasi':'kuning','Draf':'abu','Nonaktif':'abu',
+  'Dibatalkan':'abu','Gagal':'merah','Diblokir':'merah','Disembunyikan':'merah'
+};
+const pil = s => `<span class="pil pil-${WARNA_STATUS[s]||'primer'}">${aman(s)}</span>`;
+const bintang = n => '<span class="bintang">' + '★'.repeat(Math.round(n)) + '<span style="color:#D5DCDB">' + '★'.repeat(5-Math.round(n)) + '</span></span>';
+
+/* =========================================================
+   3. PENGATURAN TIAP MENU (kolom tabel & isian form)
+   Mau tambah kolom? cukup tambah di sini.
+   ========================================================= */
+const daftarNamaDestinasi = () => DB.destinasi.map(d=>d.nama);
+
+const MODUL = {
+  destinasi:{
+    judul:'Destinasi Wisata', sub:'Kelola tempat wisata yang tampil di aplikasi', label:'Destinasi',
+    filter:{kunci:'kategori', pilihan:['Alam','Pantai','Kuliner']},
+    kolom:[
+      {judul:'Destinasi', isi:d=>`<div class="tebal">${aman(d.nama)}</div><div class="kecil">${aman(d.provinsi)}</div>`},
+      {judul:'Kategori', isi:d=>`<span class="pil pil-primer">${aman(d.kategori)}</span>`},
+      {judul:'Mulai dari', isi:d=>rupiah(d.harga)},
+      {judul:'Rating', isi:d=>'★ '+d.rating},
+      {judul:'Populer', isi:d=>d.populer?'<span class="pil pil-kuning">Populer</span>':'-'},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ],
+    form:[
+      {kunci:'nama', label:'Nama Destinasi', tipe:'text', wajib:true},
+      {kunci:'provinsi', label:'Provinsi', tipe:'text', wajib:true, setengah:true},
+      {kunci:'kategori', label:'Kategori', tipe:'select', pilihan:['Alam','Pantai','Kuliner'], setengah:true},
+      {kunci:'harga', label:'Harga Tiket Mulai (Rp)', tipe:'number', wajib:true, setengah:true},
+      {kunci:'rating', label:'Rating (0–5)', tipe:'number', langkah:'0.1', setengah:true},
+      {kunci:'alamat', label:'Alamat Lengkap', tipe:'text'},
+      {kunci:'deskripsi', label:'Deskripsi', tipe:'textarea'},
+      {kunci:'status', label:'Status', tipe:'select', pilihan:['Aktif','Draf','Nonaktif'], setengah:true},
+      {kunci:'populer', label:'Tampil di "Destinasi Populer"?', tipe:'select', pilihan:['Tidak','Ya'], setengah:true, keData:v=>v==='Ya', keForm:v=>v?'Ya':'Tidak'}
+    ]
+  },
+  aktivitas:{
+    judul:'Aktivitas Wisata', sub:'Paket aktivitas yang bisa dipesan di tiap destinasi', label:'Aktivitas',
+    kolom:[
+      {judul:'Aktivitas', isi:d=>`<div class="tebal">${aman(d.nama)}</div><div class="kecil">${aman(d.deskripsi).slice(0,70)}…</div>`},
+      {judul:'Destinasi', isi:d=>aman(d.destinasi)},
+      {judul:'Harga / orang', isi:d=>d.harga? rupiah(d.harga) : '<span class="pil pil-hijau">Gratis</span>'},
+      {judul:'Kuota', isi:d=>d.kuota+' orang'},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ],
+    form:[
+      {kunci:'nama', label:'Nama Aktivitas', tipe:'text', wajib:true},
+      {kunci:'destinasi', label:'Destinasi', tipe:'select', pilihan:daftarNamaDestinasi},
+      {kunci:'harga', label:'Harga per Orang (Rp)', tipe:'number', setengah:true},
+      {kunci:'kuota', label:'Kuota per Hari', tipe:'number', setengah:true},
+      {kunci:'deskripsi', label:'Deskripsi', tipe:'textarea'},
+      {kunci:'status', label:'Status', tipe:'select', pilihan:['Aktif','Nonaktif']}
+    ]
+  },
+  kuliner:{
+    judul:'Kuliner & Resto', sub:'Rumah makan di sekitar destinasi (tampil di detail destinasi)', label:'Resto',
+    kolom:[
+      {judul:'Nama Resto', isi:d=>`<div class="tebal">${aman(d.nama)}</div><div class="kecil">${aman(d.jenis)}</div>`},
+      {judul:'Dekat Destinasi', isi:d=>aman(d.destinasi)},
+      {judul:'Harga Rata-rata', isi:d=>rupiah(d.hargaRata)},
+      {judul:'Jam Buka', isi:d=>aman(d.jamBuka)},
+      {judul:'Rating', isi:d=>'★ '+d.rating},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ],
+    form:[
+      {kunci:'nama', label:'Nama Resto', tipe:'text', wajib:true},
+      {kunci:'destinasi', label:'Dekat Destinasi', tipe:'select', pilihan:daftarNamaDestinasi},
+      {kunci:'jenis', label:'Jenis Makanan', tipe:'text', setengah:true},
+      {kunci:'hargaRata', label:'Harga Rata-rata (Rp)', tipe:'number', setengah:true},
+      {kunci:'jamBuka', label:'Jam Buka', tipe:'text', setengah:true},
+      {kunci:'rating', label:'Rating', tipe:'number', langkah:'0.1', setengah:true},
+      {kunci:'status', label:'Status', tipe:'select', pilihan:['Aktif','Nonaktif']}
+    ]
+  },
+  pemesanan:{
+    judul:'Pemesanan Tiket', sub:'Pantau dan konfirmasi pesanan tiket dari pengguna', label:'Pesanan',
+    tanpaTambah:true, khusus:'pemesanan',
+    filter:{kunci:'status', pilihan:['Menunggu Pembayaran','Menunggu Konfirmasi','Dikonfirmasi','Selesai','Dibatalkan','Gagal']},
+    kolom:[
+      {judul:'Kode Booking', isi:d=>`<div class="tebal">${aman(d.kode)}</div><div class="kecil">${tanggal(d.tglPesan)}</div>`},
+      {judul:'Wisatawan', isi:d=>`<div class="tebal">${aman(d.nama)}</div><div class="kecil">${aman(d.email)}</div>`},
+      {judul:'Destinasi', isi:d=>`${aman(d.destinasi)}<div class="kecil">${aman(d.tglKunjung)} · ${d.jumlah} orang</div>`},
+      {judul:'Total', isi:d=>`<span class="tebal">${rupiah(d.total)}</span><div class="kecil">${aman(d.metode)}</div>`},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ]
+  },
+  pembayaran:{
+    judul:'Metode Pembayaran', sub:'Atur metode pembayaran yang muncul di aplikasi', label:'Metode',
+    kolom:[
+      {judul:'Metode', isi:d=>`<span class="tebal">${aman(d.nama)}</span>`},
+      {judul:'Jenis', isi:d=>`<span class="pil pil-primer">${aman(d.jenis)}</span>`},
+      {judul:'Biaya Admin', isi:d=>d.biaya?rupiah(d.biaya):'Gratis'},
+      {judul:'Tampil di Aplikasi', isi:d=>`<label class="saklar"><input type="checkbox" ${d.aktif?'checked':''} onchange="ubahSaklar('pembayaran',${d.id},this.checked)"><span></span></label>`}
+    ],
+    form:[
+      {kunci:'nama', label:'Nama Metode', tipe:'text', wajib:true},
+      {kunci:'jenis', label:'Jenis', tipe:'select', pilihan:['Virtual Account','E-Wallet','QR Code','Kartu Kredit']},
+      {kunci:'biaya', label:'Biaya Admin (Rp)', tipe:'number'}
+    ]
+  },
+  promo:{
+    judul:'Promo & Voucher', sub:'Kode promo yang bisa dipakai saat pembayaran', label:'Promo',
+    kolom:[
+      {judul:'Kode', isi:d=>`<span class="pil pil-kuning" style="font-size:13px">${aman(d.kode)}</span>`},
+      {judul:'Diskon', isi:d=>`<span class="tebal">${d.diskon}%</span>`},
+      {judul:'Berlaku untuk', isi:d=>aman(d.untuk)},
+      {judul:'Berlaku s/d', isi:d=>tanggal(d.berlaku)},
+      {judul:'Terpakai', isi:d=>`${d.terpakai}/${d.kuota}<div class="progres" style="width:90px"><div style="width:${Math.min(100,d.terpakai/d.kuota*100)}%"></div></div>`},
+      {judul:'Aktif', isi:d=>`<label class="saklar"><input type="checkbox" ${d.aktif?'checked':''} onchange="ubahSaklar('promo',${d.id},this.checked)"><span></span></label>`}
+    ],
+    form:[
+      {kunci:'kode', label:'Kode Promo', tipe:'text', wajib:true, keData:v=>v.toUpperCase().replace(/\s/g,'')},
+      {kunci:'diskon', label:'Diskon (%)', tipe:'number', wajib:true, setengah:true},
+      {kunci:'kuota', label:'Kuota Pemakaian', tipe:'number', setengah:true},
+      {kunci:'untuk', label:'Berlaku untuk', tipe:'text'},
+      {kunci:'berlaku', label:'Berlaku sampai', tipe:'date'}
+    ],
+    bawaan:{terpakai:0, aktif:true}
+  },
+  notifikasi:{
+    judul:'Notifikasi', sub:'Kirim pengumuman atau info promo ke pengguna aplikasi', label:'Notifikasi', labelTambah:'Kirim Notifikasi',
+    kolom:[
+      {judul:'Judul', isi:d=>`<div class="tebal">${aman(d.judul)}</div><div class="kecil" style="max-width:420px">${aman(d.pesan)}</div>`},
+      {judul:'Tujuan', isi:d=>`<span class="pil pil-primer">${aman(d.tujuan)}</span>`},
+      {judul:'Dikirim', isi:d=>tanggal(d.tanggal)}
+    ],
+    form:[
+      {kunci:'judul', label:'Judul', tipe:'text', wajib:true},
+      {kunci:'pesan', label:'Isi Pesan', tipe:'textarea', wajib:true},
+      {kunci:'tujuan', label:'Kirim ke', tipe:'select', pilihan:['Semua pengguna','Pengguna tertentu']}
+    ],
+    bawaan:{tanggal:()=>new Date().toISOString().slice(0,10)}
+  },
+  tips:{
+    judul:'Tips & Rekomendasi', sub:'Artikel di menu Travel Tips and Recommendations', label:'Artikel',
+    kolom:[
+      {judul:'Judul Artikel', isi:d=>`<div class="tebal">${aman(d.judul)}</div><div class="kecil">${aman(d.ringkasan)}</div>`},
+      {judul:'Kategori', isi:d=>`<span class="pil pil-primer">${aman(d.kategori)}</span>`},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ],
+    form:[
+      {kunci:'judul', label:'Judul Artikel', tipe:'text', wajib:true},
+      {kunci:'kategori', label:'Kategori', tipe:'select', pilihan:['Tips Perjalanan','Ramah Lingkungan','Budaya','Kuliner']},
+      {kunci:'ringkasan', label:'Ringkasan / Isi', tipe:'textarea'},
+      {kunci:'status', label:'Status', tipe:'select', pilihan:['Terbit','Draf']}
+    ]
+  },
+  pengguna:{
+    judul:'Pengguna', sub:'Daftar wisatawan yang mendaftar di aplikasi', label:'Pengguna', tanpaTambah:true,
+    filter:{kunci:'status', pilihan:['Aktif','Diblokir']},
+    kolom:[
+      {judul:'Nama', isi:d=>`<div style="display:flex;gap:10px;align-items:center"><div class="avatar" style="width:32px;height:32px;font-size:12px;background:var(--primer)">${aman(d.nama.split(' ').map(x=>x[0]).join('').slice(0,2))}</div><div><div class="tebal">${aman(d.nama)}</div><div class="kecil">${aman(d.email)}</div></div></div>`},
+      {judul:'No. HP', isi:d=>aman(d.hp)},
+      {judul:'Bergabung', isi:d=>tanggal(d.bergabung)},
+      {judul:'Jumlah Pesanan', isi:d=>DB.pemesanan.filter(p=>p.email===d.email).length},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ],
+    form:[
+      {kunci:'nama', label:'Nama', tipe:'text', wajib:true},
+      {kunci:'email', label:'Email', tipe:'email', wajib:true},
+      {kunci:'hp', label:'No. HP', tipe:'text'},
+      {kunci:'status', label:'Status Akun', tipe:'select', pilihan:['Aktif','Diblokir']}
+    ]
+  },
+  ulasan:{
+    judul:'Ulasan', sub:'Moderasi ulasan wisatawan sebelum tampil di aplikasi', label:'Ulasan', tanpaTambah:true, tanpaEdit:true, khusus:'ulasan',
+    kolom:[
+      {judul:'Wisatawan', isi:d=>`<div class="tebal">${aman(d.nama)}</div><div class="kecil">${tanggal(d.tanggal)}</div>`},
+      {judul:'Destinasi', isi:d=>aman(d.destinasi)},
+      {judul:'Rating', isi:d=>bintang(d.rating)},
+      {judul:'Komentar', isi:d=>`<div style="max-width:340px">${aman(d.komentar)}</div>`},
+      {judul:'Status', isi:d=>pil(d.status)}
+    ]
+  }
+};
+
+const MENU = [
+  {grup:'Utama'},
+  {kunci:'dashboard', nama:'Dashboard', ikon:'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'},
+  {grup:'Konten Wisata'},
+  {kunci:'destinasi', nama:'Destinasi', ikon:'M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'},
+  {kunci:'aktivitas', nama:'Aktivitas Wisata', ikon:'M2 20l7-12 4 6 3-4 6 10z'},
+  {kunci:'kuliner', nama:'Kuliner & Resto', ikon:'M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 2-3 5-3 8h3v10'},
+  {kunci:'tips', nama:'Tips & Rekomendasi', ikon:'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5'},
+  {grup:'Transaksi'},
+  {kunci:'pemesanan', nama:'Pemesanan', ikon:'M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM13 7v12', lencana:()=>DB.pemesanan.filter(p=>p.status==='Menunggu Konfirmasi').length},
+  {kunci:'pembayaran', nama:'Metode Pembayaran', ikon:'M2 6h20v12H2zM2 10h20M6 15h4'},
+  {kunci:'promo', nama:'Promo & Voucher', ikon:'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'},
+  {grup:'Pengguna'},
+  {kunci:'pengguna', nama:'Pengguna', ikon:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'},
+  {kunci:'ulasan', nama:'Ulasan', ikon:'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'},
+  {kunci:'notifikasi', nama:'Notifikasi', ikon:'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0'}
+];
+
+/* =========================================================
+   4. LOGIN & NAVIGASI
+   ========================================================= */
+let halamanAktif = 'dashboard';
+let kataCari = '', nilaiFilter = '';
+
+document.getElementById('formLogin').addEventListener('submit', e=>{
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const sandi = document.getElementById('loginSandi').value;
+  if(email==='admin@eksploreindonesia.id' && sandi==='admin123'){
+    try{ sessionStorage.setItem('adminMasuk','1'); }catch(e){}
+    tampilkanAdmin();
+  } else {
+    document.getElementById('loginSalah').textContent = 'Email atau kata sandi salah.';
+  }
+});
+document.getElementById('tombolKeluar').onclick = ()=>{
+  try{ sessionStorage.removeItem('adminMasuk'); }catch(e){}
+  document.getElementById('halamanAdmin').classList.add('tersembunyi');
+  document.getElementById('halamanLogin').classList.remove('tersembunyi');
+};
+document.getElementById('tombolMenuHp').onclick = ()=> document.getElementById('samping').classList.toggle('buka');
+
+function tampilkanAdmin(){
+  document.getElementById('halamanLogin').classList.add('tersembunyi');
+  document.getElementById('halamanAdmin').classList.remove('tersembunyi');
+  buka('dashboard');
+}
+
+function gambarMenu(){
+  document.getElementById('daftarMenu').innerHTML = MENU.map(m=>{
+    if(m.grup) return `<div class="judul-grup">${m.grup}</div>`;
+    const n = m.lencana ? m.lencana() : 0;
+    return `<button class="menu ${halamanAktif===m.kunci?'aktif':''}" onclick="buka('${m.kunci}')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${m.ikon}"/></svg>
+      ${m.nama}${n?`<span class="lencana-menu">${n}</span>`:''}</button>`;
+  }).join('');
+}
+
+function buka(kunci){
+  halamanAktif = kunci; kataCari=''; nilaiFilter='';
+  document.getElementById('samping').classList.remove('buka');
+  gambarMenu();
+  if(kunci==='dashboard') gambarDashboard(); else gambarModul(kunci);
+  window.scrollTo(0,0);
+}
+
+/* =========================================================
+   5. DASHBOARD
+   ========================================================= */
+function gambarDashboard(){
+  document.getElementById('judulHalaman').textContent = 'Dashboard';
+  document.getElementById('subHalaman').textContent = 'Ringkasan aktivitas aplikasi Eksplore Indonesia';
+  const p = DB.pemesanan;
+  const lunas = p.filter(x=>['Dikonfirmasi','Selesai'].includes(x.status));
+  const pendapatan = lunas.reduce((s,x)=>s+x.total,0);
+  const tiket = lunas.reduce((s,x)=>s+Number(x.jumlah),0);
+  const menunggu = p.filter(x=>x.status.startsWith('Menunggu')).length;
+
+  // grafik: data contoh 6 bulan
+  const grafik = [['Feb',18],['Mar',26],['Apr',31],['Mei',44],['Jun',52],['Jul',p.length+40]];
+  const maks = Math.max(...grafik.map(g=>g[1]));
+
+  // destinasi terlaris
+  const hitung = {};
+  p.forEach(x=>{ hitung[x.destinasi]=(hitung[x.destinasi]||0)+Number(x.jumlah); });
+  const top = Object.entries(hitung).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maksTop = top.length ? top[0][1] : 1;
+
+  document.getElementById('isi').innerHTML = `
+    <div class="grid-stat">
+      <div class="kartu stat"><div class="label">Total Pendapatan</div><div class="angka">${rupiah(pendapatan)}</div><div class="ket">Dari pesanan lunas</div></div>
+      <div class="kartu stat"><div class="label">Tiket Terjual</div><div class="angka">${tiket}</div><div class="ket">${lunas.length} pesanan berhasil</div></div>
+      <div class="kartu stat"><div class="label">Perlu Ditindak</div><div class="angka" style="color:var(--kuning)">${menunggu}</div><div class="ket" style="color:var(--teks-pudar)">Menunggu bayar / konfirmasi</div></div>
+      <div class="kartu stat"><div class="label">Destinasi Aktif</div><div class="angka">${DB.destinasi.filter(d=>d.status==='Aktif').length}</div><div class="ket" style="color:var(--teks-pudar)">${DB.pengguna.length} pengguna terdaftar</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="kartu">
+        <h3>Jumlah Pemesanan per Bulan <span class="kecil" style="font-weight:400">(data contoh)</span></h3>
+        <div class="grafik">${grafik.map(g=>`<div class="batang-wrap"><div class="batang" style="height:${g[1]/maks*85}%"><span class="nilai">${g[1]}</span></div><div class="bln">${g[0]}</div></div>`).join('')}</div>
+      </div>
+      <div class="kartu">
+        <h3>Destinasi Terlaris</h3>
+        <ul class="daftar-mini">${top.map(t=>`<li style="display:block"><div style="display:flex;justify-content:space-between"><span class="tebal">${aman(t[0])}</span><span class="kecil">${t[1]} tiket</span></div><div class="progres"><div style="width:${t[1]/maksTop*100}%"></div></div></li>`).join('')}</ul>
+      </div>
+    </div>
+    <div class="kartu">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Pemesanan Terbaru</h3><button class="tombol tombol-garis tombol-kecil" onclick="buka('pemesanan')">Lihat semua</button></div>
+      <div class="bungkus-tabel" style="border:none"><table><thead><tr><th>Kode</th><th>Wisatawan</th><th>Destinasi</th><th>Total</th><th>Status</th></tr></thead><tbody>
+      ${[...p].sort((a,b)=>b.tglPesan.localeCompare(a.tglPesan)).slice(0,5).map(x=>`<tr style="cursor:pointer" onclick="detailPesanan(${x.id})"><td class="tebal">${aman(x.kode)}</td><td>${aman(x.nama)}</td><td>${aman(x.destinasi)}</td><td>${rupiah(x.total)}</td><td>${pil(x.status)}</td></tr>`).join('')}
+      </tbody></table></div>
+    </div>`;
+}
+
+/* =========================================================
+   6. HALAMAN TABEL (dipakai semua menu)
+   ========================================================= */
+function gambarModul(kunci){
+  const m = MODUL[kunci];
+  document.getElementById('judulHalaman').textContent = m.judul;
+  document.getElementById('subHalaman').textContent = m.sub;
+  document.getElementById('isi').innerHTML = `
+    <div class="alat">
+      <input class="cari" id="kotakCari" placeholder="Cari ${m.label.toLowerCase()}..." value="${aman(kataCari)}">
+      ${m.filter?`<select id="pilihFilter"><option value="">Semua ${m.filter.kunci}</option>${m.filter.pilihan.map(p=>`<option ${p===nilaiFilter?'selected':''}>${p}</option>`).join('')}</select>`:''}
+      ${m.tanpaTambah?'':`<button class="tombol tombol-utama" onclick="bukaForm('${kunci}')">+ ${m.labelTambah||'Tambah '+m.label}</button>`}
+    </div>
+    <div id="tempatTabel"></div>`;
+  document.getElementById('kotakCari').oninput = e=>{ kataCari=e.target.value; gambarTabel(kunci); };
+  if(m.filter) document.getElementById('pilihFilter').onchange = e=>{ nilaiFilter=e.target.value; gambarTabel(kunci); };
+  gambarTabel(kunci);
+}
+
+function gambarTabel(kunci){
+  const m = MODUL[kunci];
+  // Untuk tabel DI_SERVER: tampilkan keterangan saat masih memuat / gagal memuat.
+  if(diServer(kunci) && STATUS_SERVER[kunci]!=='siap'){
+    const gagal = STATUS_SERVER[kunci]==='gagal';
+    document.getElementById('tempatTabel').innerHTML = `<div class="bungkus-tabel"><table><tbody><tr><td class="kosong">
+      ${gagal ? `Gagal mengambil data dari server. <button class="tombol tombol-garis tombol-kecil" onclick="muatDariServer()">Coba lagi</button>` : 'Memuat data dari server...'}
+    </td></tr></tbody></table></div>`;
+    return;
+  }
+  let data = DB[kunci].filter(d=>{
+    const cocokCari = !kataCari || JSON.stringify(d).toLowerCase().includes(kataCari.toLowerCase());
+    const cocokFilter = !nilaiFilter || d[m.filter.kunci]===nilaiFilter;
+    return cocokCari && cocokFilter;
+  });
+  const baris = data.map(d=>`<tr>${m.kolom.map(k=>`<td>${k.isi(d)}</td>`).join('')}<td><div class="aksi">${tombolAksi(kunci,d)}</div></td></tr>`).join('');
+  document.getElementById('tempatTabel').innerHTML = `
+    <div class="bungkus-tabel"><table>
+      <thead><tr>${m.kolom.map(k=>`<th>${k.judul}</th>`).join('')}<th style="text-align:right">Aksi</th></tr></thead>
+      <tbody>${baris || `<tr><td class="kosong" colspan="${m.kolom.length+1}">Belum ada data.</td></tr>`}</tbody>
+    </table></div>
+    <div class="kecil" style="margin-top:10px">Menampilkan ${data.length} dari ${DB[kunci].length} data</div>`;
+}
+
+function tombolAksi(kunci,d){
+  const m = MODUL[kunci];
+  if(m.khusus==='pemesanan'){
+    let t = `<button class="tombol tombol-garis tombol-kecil" onclick="detailPesanan(${d.id})">Detail</button>`;
+    if(d.status==='Menunggu Konfirmasi') t += `<button class="tombol tombol-utama tombol-kecil" onclick="ubahStatusPesanan(${d.id},'Dikonfirmasi')">Konfirmasi</button>`;
+    return t;
+  }
+  if(m.khusus==='ulasan'){
+    return d.status==='Tampil'
+      ? `<button class="tombol tombol-garis tombol-kecil" onclick="ubahStatus('ulasan',${d.id},'Disembunyikan')">Sembunyikan</button>`
+      : `<button class="tombol tombol-garis tombol-kecil" onclick="ubahStatus('ulasan',${d.id},'Tampil')">Tampilkan</button>`
+      + `<button class="tombol tombol-merah tombol-kecil" onclick="hapus('ulasan',${d.id})">Hapus</button>`;
+  }
+  return (m.tanpaEdit?'':`<button class="tombol tombol-garis tombol-kecil" onclick="bukaForm('${kunci}',${d.id})">Edit</button>`)
+       + `<button class="tombol tombol-merah tombol-kecil" onclick="hapus('${kunci}',${d.id})">Hapus</button>`;
+}
+
+/* =========================================================
+   7. FORM TAMBAH / EDIT
+   ========================================================= */
+function bukaForm(kunci, id){
+  const m = MODUL[kunci];
+  const lama = id ? DB[kunci].find(x=>x.id===id) : null;
+  const bidang = m.form.map(f=>{
+    let nilai = lama ? lama[f.kunci] : '';
+    if(lama && f.keForm) nilai = f.keForm(nilai);
+    const pilihan = typeof f.pilihan==='function' ? f.pilihan() : f.pilihan;
+    let input;
+    if(f.tipe==='select') input = `<select name="${f.kunci}">${pilihan.map(p=>`<option ${p==nilai?'selected':''}>${aman(p)}</option>`).join('')}</select>`;
+    else if(f.tipe==='textarea') input = `<textarea name="${f.kunci}" ${f.wajib?'required':''}>${aman(nilai)}</textarea>`;
+    else input = `<input name="${f.kunci}" type="${f.tipe}" ${f.langkah?`step="${f.langkah}"`:''} ${f.tipe==='number'?'min="0"':''} value="${aman(nilai)}" ${f.wajib?'required':''}>`;
+    return `<div class="bidang" style="${f.setengah?'':'grid-column:1/-1'}"><label>${f.label}${f.wajib?' <span style="color:var(--merah)">*</span>':''}</label>${input}</div>`;
+  }).join('');
+  bukaModal(`${lama?'Edit':(m.labelTambah||'Tambah '+m.label)}`, `
+    <form id="formData"><div class="dua-kolom">${bidang}</div>
+      <div class="modal-bawah"><button type="button" class="tombol tombol-garis" onclick="tutupModal()">Batal</button><button class="tombol tombol-utama" type="submit">${lama?'Simpan Perubahan':'Simpan'}</button></div>
+    </form>`);
+  document.getElementById('formData').onsubmit = async e=>{
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const hasil = {};
+    m.form.forEach(f=>{
+      let v = fd.get(f.kunci);
+      if(f.tipe==='number') v = Number(v||0);
+      if(f.keData) v = f.keData(v);
+      hasil[f.kunci]=v;
+    });
+    // Tabel DI_SERVER: kirim ke API Laravel, bukan ke localStorage.
+    if(diServer(kunci)){
+      const tombol = e.target.querySelector('button[type=submit]');
+      tombol.disabled = true; tombol.textContent = 'Menyimpan...';
+      try{
+        if(lama){
+          const dariServer = await api('PUT', `/${kunci}/${lama.id}`, hasil);
+          DB[kunci] = DB[kunci].map(x => x.id===lama.id ? dariServer : x);
+          toast('Perubahan disimpan');
+        } else {
+          const dariServer = await api('POST', `/${kunci}`, hasil);
+          DB[kunci].unshift(dariServer);
+          toast(m.label+' berhasil ditambahkan');
+        }
+        tutupModal(); gambarTabel(kunci); gambarMenu();
+      }catch(err){
+        // Form tetap terbuka supaya isian tidak hilang.
+        toast('Gagal menyimpan: '+err.message);
+        tombol.disabled = false; tombol.textContent = lama?'Simpan Perubahan':'Simpan';
+      }
+      return;
+    }
+    if(lama){ Object.assign(lama, hasil); toast('Perubahan disimpan'); }
+    else {
+      const baru = {id:idBaru(DB[kunci]), ...hasil};
+      Object.entries(m.bawaan||{}).forEach(([k,v])=>{ if(baru[k]===undefined) baru[k] = typeof v==='function'?v():v; });
+      DB[kunci].unshift(baru);
+      toast(kunci==='notifikasi' ? 'Notifikasi terkirim ke pengguna' : m.label+' berhasil ditambahkan');
+    }
+    simpan(); tutupModal(); gambarTabel(kunci); gambarMenu();
+  };
+}
+
+function hapus(kunci,id){
+  const d = DB[kunci].find(x=>x.id===id);
+  const nama = d.nama||d.judul||d.kode;
+  bukaModal('Hapus data?', `<p style="line-height:1.6">Yakin ingin menghapus <b>${aman(nama)}</b>? Data yang dihapus tidak bisa dikembalikan.</p>
+    <div class="modal-bawah" style="margin-top:20px"><button class="tombol tombol-garis" onclick="tutupModal()">Batal</button><button class="tombol tombol-utama" style="background:var(--merah)" id="yakinHapus">Ya, Hapus</button></div>`);
+  document.getElementById('yakinHapus').onclick = async e=>{
+    // Tabel DI_SERVER: hapus lewat API Laravel.
+    if(diServer(kunci)){
+      e.target.disabled = true; e.target.textContent = 'Menghapus...';
+      try{ await api('DELETE', `/${kunci}/${id}`); }
+      catch(err){ toast('Gagal menghapus: '+err.message); e.target.disabled = false; e.target.textContent = 'Ya, Hapus'; return; }
+      DB[kunci] = DB[kunci].filter(x=>x.id!==id);
+      tutupModal(); gambarTabel(kunci); gambarMenu(); toast('Data dihapus');
+      return;
+    }
+    DB[kunci] = DB[kunci].filter(x=>x.id!==id);
+    simpan(); tutupModal(); gambarTabel(kunci); gambarMenu(); toast('Data dihapus');
+  };
+}
+
+function ubahSaklar(kunci,id,nilai){ DB[kunci].find(x=>x.id===id).aktif = nilai; simpan(); toast(nilai?'Diaktifkan':'Dinonaktifkan'); }
+function ubahStatus(kunci,id,status){ DB[kunci].find(x=>x.id===id).status = status; simpan(); gambarTabel(kunci); toast('Status: '+status); }
+
+/* =========================================================
+   8. DETAIL PEMESANAN
+   ========================================================= */
+function detailPesanan(id){
+  const p = DB.pemesanan.find(x=>x.id===id);
+  const baris = (a,b)=>`<div class="baris-detail"><span>${a}</span><span>${b}</span></div>`;
+  let aksi = '';
+  if(p.status==='Menunggu Konfirmasi') aksi = `<button class="tombol tombol-merah" onclick="ubahStatusPesanan(${id},'Dibatalkan')">Tolak</button><button class="tombol tombol-utama" onclick="ubahStatusPesanan(${id},'Dikonfirmasi')">Konfirmasi Pembayaran</button>`;
+  else if(p.status==='Menunggu Pembayaran') aksi = `<button class="tombol tombol-merah" onclick="ubahStatusPesanan(${id},'Dibatalkan')">Batalkan Pesanan</button>`;
+  else if(p.status==='Dikonfirmasi') aksi = `<button class="tombol tombol-utama" onclick="ubahStatusPesanan(${id},'Selesai')">Tandai Selesai</button>`;
+  bukaModal('Detail Booking', `
+    <div style="display:flex;justify-content:space-between;align-items:center;background:var(--primer-muda);padding:14px;border-radius:12px;margin-bottom:12px">
+      <div><div class="tebal" style="font-size:16px">${aman(p.destinasi)}</div><div class="kecil">${aman(p.kode)}</div></div>${pil(p.status)}
+    </div>
+    <h4 style="margin:14px 0 4px">Detail Pemesanan</h4>
+    ${baris('Kode Booking',aman(p.kode))}${baris('Tanggal Booking',tanggal(p.tglPesan))}${baris('Tanggal Kunjungan',aman(p.tglKunjung))}${baris('Jumlah Pengunjung',p.jumlah+' Orang')}${baris('Metode Pembayaran',aman(p.metode))}
+    <h4 style="margin:18px 0 4px">Informasi Wisatawan</h4>
+    ${baris('Nama',aman(p.nama))}${baris('Email',aman(p.email))}${baris('No. WhatsApp',aman(p.hp))}
+    <div class="baris-detail" style="border:none;font-size:16px;margin-top:6px"><span>Total Harga</span><span style="color:var(--primer)">${rupiah(p.total)}</span></div>
+    <div class="modal-bawah" style="margin-top:16px">${aksi||'<button class="tombol tombol-garis" onclick="tutupModal()">Tutup</button>'}</div>`);
+}
+function ubahStatusPesanan(id,status){
+  DB.pemesanan.find(x=>x.id===id).status = status; simpan(); tutupModal(); gambarMenu();
+  if(halamanAktif==='dashboard') gambarDashboard(); else gambarTabel('pemesanan');
+  toast('Pesanan '+status.toLowerCase());
+}
+
+/* =========================================================
+   9. MODAL
+   ========================================================= */
+function bukaModal(judul, html){
+  document.getElementById('tempatModal').innerHTML = `<div class="latar-modal" onclick="if(event.target===this)tutupModal()"><div class="modal"><div class="modal-atas"><h3>${judul}</h3><button class="tutup" onclick="tutupModal()">×</button></div>${html}</div></div>`;
+}
+function tutupModal(){ document.getElementById('tempatModal').innerHTML=''; }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') tutupModal(); });
+
+/* Mulai: kalau sudah login di tab ini, langsung masuk */
+try{ if(sessionStorage.getItem('adminMasuk')==='1') tampilkanAdmin(); }catch(e){}
+/* Setiap halaman dibuka, data tabel DI_SERVER selalu diambil baru dari API */
+muatDariServer();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Pengaman tambahan: file rahasia (password database, dll.) TIDAK BOLEH ikut ke git,
+# di folder mana pun.
+.env
+.env.*
+!.env.example
+
+# File sistem / editor
+.DS_Store
+Thumbs.db
