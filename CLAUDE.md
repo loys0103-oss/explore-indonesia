@@ -20,3 +20,4 @@ melihat info destinasi, dan memesan tiket online.
 - Jangan pernah membaca, menampilkan, atau mengubah password di file .env.
 - Tabel yang sudah pindah ke Laravel didaftarkan di array DI_SERVER
   di file admin; tabel lain tetap pakai localStorage dulu.
+  - Jangan mematikan server "php artisan serve" yang sedang berjalan di terminal saya. Kalau perlu server untuk tes, pakai terminal sendiri dengan port lain (misalnya 8001), lalu matikan lagi setelah selesai.
