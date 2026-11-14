@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AktivitasController;
 use App\Http\Controllers\Api\DestinasiController;
 use App\Http\Controllers\Api\KulinerController;
@@ -12,6 +13,9 @@ use App\Http\Controllers\Api\TipsController;
 use App\Http\Controllers\Api\UlasanController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Admin: ambil kesepuluh tabel sekaligus dalam satu permintaan (dipakai saat admin dibuka).
+Route::get('admin/semua', [AdminController::class, 'semua']);
 
 // Destinasi: GET /api/destinasi, POST /api/destinasi,
 // GET/PUT/PATCH/DELETE /api/destinasi/{destinasi}

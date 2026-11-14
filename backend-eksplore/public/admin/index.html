@@ -330,10 +330,21 @@ async function api(cara, alamat, isi){
 }
 
 // Mengambil semua tabel DI_SERVER dari API, lalu menggambar ulang halaman.
+// Cukup SATU permintaan ke /api/admin/semua (jauh lebih cepat daripada satu per tabel).
 async function muatDariServer(){
+  DI_SERVER.forEach(k => STATUS_SERVER[k] = 'memuat');
+  gambarUlang();   // tampilkan "Memuat data dari server..." (penting saat tombol "Coba lagi" diklik)
+  let semua = {};
+  try{ semua = await api('GET', '/admin/semua'); }
+  catch(e){
+    DI_SERVER.forEach(k => { DB[k] = []; STATUS_SERVER[k] = 'gagal'; });
+    toast('Gagal memuat data: '+e.message);
+    gambarUlang();
+    return;
+  }
+  // Tabel yang belum ikut di /api/admin/semua (mis. tabel baru) diambil sendiri-sendiri.
   await Promise.all(DI_SERVER.map(async k=>{
-    STATUS_SERVER[k] = 'memuat';
-    try{ DB[k] = await api('GET', '/'+k); STATUS_SERVER[k] = 'siap'; }
+    try{ DB[k] = Array.isArray(semua[k]) ? semua[k] : await api('GET', '/'+k); STATUS_SERVER[k] = 'siap'; }
     catch(e){ DB[k] = []; STATUS_SERVER[k] = 'gagal'; toast('Gagal memuat '+k+': '+e.message); }
   }));
   gambarUlang();
