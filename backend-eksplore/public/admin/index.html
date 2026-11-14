@@ -217,7 +217,8 @@
      API Laravel (database Supabase).
    - Tabel lain masih disimpan di browser (localStorage).
    ========================================================= */
-const DI_SERVER = ['destinasi', 'aktivitas', 'kuliner', 'tips', 'pembayaran', 'promo'];   // tabel yang sudah pindah ke Laravel
+const DI_SERVER = ['destinasi', 'aktivitas', 'kuliner', 'tips', 'pembayaran', 'promo',
+                   'pengguna', 'pemesanan', 'ulasan', 'notifikasi'];   // tabel yang sudah pindah ke Laravel
 const API_DASAR = '/api';          // alamat API (satu server dengan halaman admin ini)
 const KUNCI = 'eksplore_admin_v1';
 let memoriCadangan = null;
@@ -488,7 +489,7 @@ const MODUL = {
       {kunci:'pesan', label:'Isi Pesan', tipe:'textarea', wajib:true},
       {kunci:'tujuan', label:'Kirim ke', tipe:'select', pilihan:['Semua pengguna','Pengguna tertentu']}
     ],
-    bawaan:{tanggal:()=>new Date().toISOString().slice(0,10)}
+    bawaan:{tanggal:()=>new Date().toLocaleDateString('sv')}   // tanggal hari ini (jam Indonesia), bentuk 2025-07-03
   },
   tips:{
     judul:'Tips & Rekomendasi', sub:'Artikel di menu Travel Tips and Recommendations', label:'Artikel',
@@ -605,6 +606,15 @@ function buka(kunci){
 function gambarDashboard(){
   document.getElementById('judulHalaman').textContent = 'Dashboard';
   document.getElementById('subHalaman').textContent = 'Ringkasan aktivitas aplikasi Eksplore Indonesia';
+  // Angka dashboard dihitung dari data API. Tunggu sampai datanya selesai diambil.
+  const dibutuhkan = ['pemesanan','destinasi','pengguna'].filter(diServer);
+  if(dibutuhkan.some(k=>STATUS_SERVER[k]!=='siap')){
+    const gagal = dibutuhkan.some(k=>STATUS_SERVER[k]==='gagal');
+    document.getElementById('isi').innerHTML = `<div class="kartu" style="text-align:center;padding:40px">
+      ${gagal ? `Gagal mengambil data dari server. <button class="tombol tombol-garis tombol-kecil" onclick="muatDariServer()">Coba lagi</button>` : 'Memuat data dari server...'}
+    </div>`;
+    return;
+  }
   const p = DB.pemesanan;
   const lunas = p.filter(x=>['Dikonfirmasi','Selesai'].includes(x.status));
   const pendapatan = lunas.reduce((s,x)=>s+x.total,0);
@@ -802,7 +812,15 @@ async function ubahSaklar(kunci,id,nilai){
   }
   d.aktif = nilai; simpan(); toast(nilai?'Diaktifkan':'Dinonaktifkan');
 }
-function ubahStatus(kunci,id,status){ DB[kunci].find(x=>x.id===id).status = status; simpan(); gambarTabel(kunci); toast('Status: '+status); }
+async function ubahStatus(kunci,id,status){
+  const d = DB[kunci].find(x=>x.id===id);
+  // Tabel DI_SERVER (mis. ulasan: Tampilkan / Sembunyikan): kirim status ke API.
+  if(diServer(kunci)){
+    try{ Object.assign(d, await api('PATCH', `/${kunci}/${id}`, {status})); }
+    catch(err){ toast('Gagal menyimpan: '+err.message); return; }
+  } else { d.status = status; simpan(); }
+  gambarTabel(kunci); gambarMenu(); toast('Status: '+status);
+}
 
 /* =========================================================
    8. DETAIL PEMESANAN
@@ -825,8 +843,16 @@ function detailPesanan(id){
     <div class="baris-detail" style="border:none;font-size:16px;margin-top:6px"><span>Total Harga</span><span style="color:var(--primer)">${rupiah(p.total)}</span></div>
     <div class="modal-bawah" style="margin-top:16px">${aksi||'<button class="tombol tombol-garis" onclick="tutupModal()">Tutup</button>'}</div>`);
 }
-function ubahStatusPesanan(id,status){
-  DB.pemesanan.find(x=>x.id===id).status = status; simpan(); tutupModal(); gambarMenu();
+async function ubahStatusPesanan(id,status){
+  const d = DB.pemesanan.find(x=>x.id===id);
+  // Konfirmasi / Tolak / Batalkan / Tandai Selesai: kirim status baru ke API.
+  if(diServer('pemesanan')){
+    const tombol = [...document.querySelectorAll('#tempatModal button, #tempatTabel button')];
+    tombol.forEach(b=>b.disabled=true);   // cegah klik dobel selama menyimpan
+    try{ Object.assign(d, await api('PATCH', `/pemesanan/${id}`, {status})); }
+    catch(err){ toast('Gagal menyimpan: '+err.message); tombol.forEach(b=>b.disabled=false); return; }
+  } else { d.status = status; simpan(); }
+  tutupModal(); gambarMenu();
   if(halamanAktif==='dashboard') gambarDashboard(); else gambarTabel('pemesanan');
   toast('Pesanan '+status.toLowerCase());
 }

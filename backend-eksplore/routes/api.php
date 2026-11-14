@@ -3,9 +3,13 @@
 use App\Http\Controllers\Api\AktivitasController;
 use App\Http\Controllers\Api\DestinasiController;
 use App\Http\Controllers\Api\KulinerController;
+use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PembayaranController;
+use App\Http\Controllers\Api\PemesananController;
+use App\Http\Controllers\Api\PenggunaController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\TipsController;
+use App\Http\Controllers\Api\UlasanController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +33,16 @@ Route::apiResource('pembayaran', PembayaranController::class)
     ->parameters(['pembayaran' => 'pembayaran']);
 Route::apiResource('promo', PromoController::class)
     ->parameters(['promo' => 'promo']);
+
+// Pengguna, Pemesanan, Ulasan, Notifikasi — pola alamatnya sama.
+Route::apiResource('pengguna', PenggunaController::class)
+    ->parameters(['pengguna' => 'pengguna']);
+Route::apiResource('pemesanan', PemesananController::class)
+    ->parameters(['pemesanan' => 'pemesanan']);
+Route::apiResource('ulasan', UlasanController::class)
+    ->parameters(['ulasan' => 'ulasan']);
+Route::apiResource('notifikasi', NotifikasiController::class)
+    ->parameters(['notifikasi' => 'notifikasi']);
 
 Route::get('/user', function (Request $request) {
     return $request->user();
