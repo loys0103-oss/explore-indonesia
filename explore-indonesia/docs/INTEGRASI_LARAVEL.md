@@ -1,6 +1,6 @@
 # Integrasi Flutter ↔ Laravel — Explore Indonesia
 
-> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–5 selesai).
+> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–6 selesai).
 > Dokumen versi sebelumnya berisi *rancangan* tabel berbahasa Inggris
 > (`destinations`, `bookings`, …). Rancangan itu **tidak dipakai**: tabel
 > yang benar-benar dibuat mengikuti data admin (`DATA_AWAL` di
@@ -51,6 +51,7 @@ Semua tabel ada di schema `laravel` Supabase. Setiap tabel punya alamat:
 | `pembayaran` | nama, jenis, biaya, aktif | ✅ | ✅ Metode Pembayaran (yang aktif) |
 | `promo` | kode, diskon, untuk, berlaku, kuota, terpakai, aktif | ✅ | — (fitur belum ada di Flutter) |
 | `pengguna` | nama, email, hp, **password** *(hash, tidak pernah dikirim API)*, bergabung, status | ✅ | ✅ Daftar, Login, Profil, Keluar |
+| `favorit` *(baru, Langkah 6)* | pengguna_id, destinasi_id, dibuat. Unik per pasangan; ikut terhapus kalau pengguna/destinasi dihapus | — (tidak ada menu di admin) | ✅ tombol hati, layar Favorit, angka di Profil |
 | `pemesanan` | kode, nama, email, hp, destinasi *(nama)*, tglPesan, tglKunjung, jumlah, total, metode, status | ✅ | ⏳ Langkah 7 |
 | `ulasan` | nama, destinasi *(nama)*, rating, komentar, tanggal, status | ✅ | ✅ Detail (status Tampil) + jumlah ulasan |
 | `notifikasi` | judul, pesan, tujuan, tanggal | ✅ | ✅ Notifikasi (tujuan "Semua pengguna") |
@@ -65,6 +66,9 @@ Alamat tambahan:
 | `GET /api/akun/profil` 🔒 | data pemilik token | Flutter, saat dibuka ulang |
 | `PUT /api/akun/profil` 🔒 | isi: nama, hp (email tidak bisa diubah) | Flutter, Edit Profil |
 | `POST /api/akun/keluar` 🔒 | menghapus token yang dipakai | Flutter, tombol Keluar |
+| `GET /api/akun/favorit` 🔒 | favorit milik pemilik token, terbaru dulu: `[{id, destinasi_id, dibuat}]` | Flutter, tombol hati & layar Favorit |
+| `POST /api/akun/favorit` 🔒 | isi: `{destinasi_id}`. Sudah ada → tidak dobel (200), baru → 201 | Flutter, hati ditekan |
+| `DELETE /api/akun/favorit/{destinasi_id}` 🔒 | hapus dari favorit (yang memang tidak ada pun tetap 200) | Flutter, hati ditekan lagi |
 | `GET /api/destinasi/{id}/pelengkap` | `{ulasan: [status Tampil, terbaru dulu], aktivitas: [status Aktif], kuliner: [status Aktif]}` untuk satu destinasi | Flutter, halaman Detail Wisata |
 
 🔒 = butuh header `Authorization: Bearer <token>` (Laravel Sanctum, tabel
@@ -85,6 +89,12 @@ Aturan akun (`AkunController`):
 - Admin mengubah status jadi **Diblokir** atau menghapus pengguna → semua
   token pengguna itu dihapus, sehingga aplikasinya langsung keluar.
 - Semua pesan error berbahasa Indonesia.
+
+Aturan favorit (`FavoritController`): id pengguna selalu diambil dari **token**,
+jadi pengguna hanya bisa melihat/mengubah favoritnya sendiri. Tabel `favorit`
+memakai **id** (bukan nama) dan *foreign key*: favorit ikut terhapus kalau
+pengguna atau destinasinya dihapus. `FavoritSeeder` memberi Sarah favorit
+contoh Raja Ampat & Bromo.
 
 `GET /api/destinasi` juga mengirim **`jumlahUlasan`**: banyaknya ulasan
 berstatus Tampil, dihitung dari tabel `ulasan`. Ini **bukan kolom tabel**,
@@ -110,9 +120,10 @@ Catatan tabel:
 | `lib/data/sumber_metode_pembayaran.dart` | `SumberMetodeApi` (GET /api/pembayaran, hanya `aktif`) dan `SumberMetodeLokal`. `metodeDariApi()` menerjemahkan baris tabel |
 | `lib/data/notifikasi_repository.dart` | `muatPengumuman()` mengambil GET /api/notifikasi dan menggabungkannya dengan notifikasi lokal |
 | `lib/data/auth_repository.dart` | `AuthRepository.pakaiApi` (true di aplikasi). Login menyimpan token; kalau **Ingat saya** dicentang, token + data pengguna disimpan di browser (`sesi_token_v1`, `sesi_pengguna`) sehingga tetap masuk setelah dibuka ulang. Saat dibuka ulang, `segarkanProfil()` menanyakan GET /akun/profil: token ditolak → dikeluarkan dan diarahkan ke Login; server mati → tetap memakai data tersimpan |
+| `lib/data/favorit_repository.dart` | `FavoritRepository.pakaiApi` (true di aplikasi). Favorit diambil dari server di belakang layar saat tombol hati pertama kali tampil, lalu diingat sampai akun berganti. Hati langsung berubah saat ditekan, lalu dikirim ke server **berurutan**; kalau gagal, hati kembali seperti semula + pesan. Layar Favorit selalu mengambil daftar baru (terbaru di atas). Belum masuk → `AuthException(perluMasuk: true)` → halaman membuka Login |
 | `lib/models/*.dart` | `Wisata.dariDestinasiApi`, `Ulasan.dariApi`, `Aktivitas.dariApi`, `Kuliner.dariApi`, `Notifikasi.dariApi` menerjemahkan kolom Laravel |
-| `test/flutter_test_config.dart` | Semua tes otomatis memakai data contoh (wisata, metode) dan tidak mengambil pengumuman, akun lokal (`AuthRepository.pakaiApi = false`) → tes tidak butuh server |
-| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart`, `test/langkah5_akun_api_test.dart` | Tes API dengan server palsu (`MockClient`) |
+| `test/flutter_test_config.dart` | Semua tes otomatis memakai data contoh (wisata, metode) dan tidak mengambil pengumuman, akun & favorit lokal (`pakaiApi = false`) → tes tidak butuh server |
+| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart`, `test/langkah5_akun_api_test.dart`, `test/langkah6_favorit_api_test.dart` | Tes API dengan server palsu (`MockClient`) |
 
 Paket baru: **`http`** (buatan tim Dart). CORS sudah diperiksa: Laravel
 mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
@@ -127,7 +138,7 @@ mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
 | Detail Wisata — info utama | API `destinasi` | ✅ Langkah 1 |
 | Detail Wisata — ulasan, aktivitas, kuliner sekitar | API `/destinasi/{id}/pelengkap` | ✅ Langkah 2 |
 | Detail Wisata — galeri, fasilitas, tiket | data contoh, dicocokkan lewat **nama** destinasi | ❌ belum ada tabel |
-| Favorit | daftar id di browser + data wisata dari API | ⚠️ sebagian |
+| Favorit (tombol hati, layar Favorit, angka di Profil) | API `/akun/favorit` (tabel `favorit`) + data wisata dari API | ✅ Langkah 6 |
 | Login, Daftar, Edit Profil, Keluar | API `/akun/...` + token Sanctum. Foto profil masih di browser (tabel belum punya kolom foto) | ✅ Langkah 5 |
 | Booking, Konfirmasi, Pesanan, Detail Pesanan, Status Pembayaran, E-Tiket | browser (localStorage) | ⏳ Langkah 7 |
 | Metode Pembayaran | API `pembayaran` (yang aktif) | ✅ Langkah 3 |
@@ -136,7 +147,7 @@ mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
 | Splash, Onboarding, Ketentuan, Pusat Bantuan, Bahasa | teks tetap aplikasi | — tidak perlu API |
 
 Tampilan **gagal memuat + tombol Coba Lagi** ada di Beranda, Jelajah,
-Detail Wisata, Metode Pembayaran, dan Notifikasi.
+Detail Wisata, Metode Pembayaran, Notifikasi, dan Favorit.
 
 ### 4.1 Aturan penerjemahan Langkah 2–4
 
@@ -185,7 +196,7 @@ Nama yang berbeda antara Supabase dan data contoh dicatat di
 | 3 | Metode pembayaran (yang `aktif`) | `pembayaran` | ✅ selesai |
 | 4 | Notifikasi umum dari admin | `notifikasi` | ✅ selesai |
 | 5 | Akun: daftar, login, profil, keluar | `pengguna` | ✅ selesai (kolom `password`, alamat `/akun/...`, Sanctum) |
-| 6 | Favorit | tabel baru | **ya** |
+| 6 | Favorit | `favorit` (baru) | ✅ selesai (tabel + `/akun/favorit`) |
 | 7 | Pemesanan, pembayaran, e-tiket | `pemesanan` + tabel tiket baru | **ya**; status pesanan perlu diselaraskan |
 
 Keputusan yang masih terbuka:
@@ -210,8 +221,11 @@ Keputusan yang masih terbuka:
 - `destinasi.rating` diisi admin, **tidak** dihitung dari tabel ulasan.
   Jadi rating bisa berbeda dengan rata-rata ulasan yang tampil.
 - Tabel ulasan belum mencatat akun penulis; ulasan belum bisa ditulis dari aplikasi.
-- Favorit lama yang disimpan di browser memakai nomor id lama. Untuk id
-  6–10 nomornya sekarang menunjuk destinasi lain. Favorit baru tidak terpengaruh.
+- Favorit lama yang dulu disimpan di browser (sebelum Langkah 6) **tidak dipindahkan** ke server
+  (sebagian memakai nomor id lama yang sekarang menunjuk destinasi lain). Tandai ulang dengan tombol hati.
+- Favorit untuk destinasi yang diubah admin menjadi Draf tetap tersimpan, tetapi tidak tampil di
+  layar Favorit. Angka favorit di Profil tetap menghitungnya, jadi angkanya bisa lebih besar
+  daripada jumlah kartu. Kalau destinasinya diaktifkan lagi, kartunya muncul kembali.
 - API tabel (`/api/pengguna`, `/api/pemesanan`, …) belum dikunci login admin:
   siapa pun yang tahu alamatnya bisa mengubah data. Yang sudah dikunci token
   baru `/api/akun/profil` dan `/api/akun/keluar`. Harus dikunci sebelum aplikasi

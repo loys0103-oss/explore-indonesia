@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api_client.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/wisata_repository.dart';
 import '../../models/kategori.dart';
@@ -48,6 +49,7 @@ class _FavoritScreenState extends State<FavoritScreen> {
   List<Wisata> _daftar = [];
   Map<int, Kategori> _kategori = {};
   bool _memuat = true;
+  String? _galat; // pesan kalau favorit gagal diambil dari server
 
   /// Nama kategori yang disaring (SAMA dengan label di kartu, misal
   /// "Gunung"); null = semua.
@@ -68,12 +70,25 @@ class _FavoritScreenState extends State<FavoritScreen> {
   }
 
   Future<void> _muat() async {
-    final hasil = await Future.wait([
-      _repo.ambilDaftar(),
-      _wisataRepo.ambilSemuaKategori(),
-    ]);
+    final List<Object> hasil;
+    try {
+      hasil = await Future.wait<Object>([
+        _repo.ambilDaftar(),
+        _wisataRepo.ambilSemuaKategori(),
+      ]);
+    } on ApiException catch (e) {
+      // Server mati / gagal: daftar yang sudah tampil tetap dibiarkan.
+      if (mounted) {
+        setState(() {
+          _galat = e.pesan;
+          _memuat = false;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _galat = null;
       _daftar = hasil[0] as List<Wisata>;
       _kategori = {for (final k in hasil[1] as List<Kategori>) k.id: k};
       // Kategori yang disaring sudah tidak ada -> kembali ke Semua.
@@ -132,6 +147,18 @@ class _FavoritScreenState extends State<FavoritScreen> {
   @override
   Widget build(BuildContext context) {
     if (_memuat) return const Center(child: CircularProgressIndicator());
+    if (_galat != null && _daftar.isEmpty) {
+      return KeadaanKosong(
+        ikon: Icons.cloud_off_rounded,
+        judul: tr('Favorit gagal dimuat', 'Favorites could not be loaded'),
+        pesan: _galat!,
+        labelTombol: tr('Coba Lagi', 'Try Again'),
+        onTombol: () {
+          setState(() => _memuat = true);
+          _muat();
+        },
+      );
+    }
     if (_daftar.isEmpty) {
       return KeadaanKosong(
         ikon: Icons.favorite_border_rounded,

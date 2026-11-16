@@ -63,6 +63,9 @@ class ApiClient {
   static Future<dynamic> ubah(String jalur, Map<String, dynamic> isi) =>
       _minta('PUT', jalur, isi);
 
+  /// DELETE [jalur], mis. `hapus('/akun/favorit/3')`.
+  static Future<dynamic> hapus(String jalur) => _minta('DELETE', jalur);
+
   static Future<dynamic> _minta(
     String metode,
     String jalur, [

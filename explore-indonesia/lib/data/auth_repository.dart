@@ -12,8 +12,11 @@ import '../utils/bahasa.dart';
 
 /// Kesalahan saat login/daftar, berisi pesan yang siap ditampilkan.
 class AuthException implements Exception {
-  const AuthException(this.pesan);
+  const AuthException(this.pesan, {this.perluMasuk = false});
   final String pesan;
+
+  /// true = gagal karena belum masuk; halaman sebaiknya membuka Login.
+  final bool perluMasuk;
 
   @override
   String toString() => pesan;
@@ -405,14 +408,14 @@ class AuthRepository extends ChangeNotifier {
       notifyListeners();
     } on ApiException catch (e) {
       if (ApiClient.token != token) return;
-      if (e.sesiDitolak) await _akhiriSesi(e.pesan);
+      if (e.sesiDitolak) await akhiriSesi(e.pesan);
     } on AuthException catch (_) {
       // jawaban server aneh: tetap pakai data tersimpan
     }
   }
 
   /// Server menolak token: keluarkan pengguna dari aplikasi.
-  Future<void> _akhiriSesi(String pesan) async {
+  Future<void> akhiriSesi(String pesan) async {
     pesanSesiBerakhir = pesan;
     ApiClient.token = null;
     _penggunaAktif = null;
@@ -504,7 +507,7 @@ class AuthRepository extends ChangeNotifier {
         'hp': telepon.trim(),
       });
     } on ApiException catch (e) {
-      if (e.sesiDitolak) await _akhiriSesi(e.pesan);
+      if (e.sesiDitolak) await akhiriSesi(e.pesan);
       throw AuthException(e.pesan);
     }
     final p = _penggunaDariJson(json);

@@ -82,7 +82,10 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
               ),
       );
     } on AuthException catch (e) {
-      if (mounted) tampilkanPesan(context, e.pesan, gagal: true);
+      if (!mounted) return;
+      tampilkanPesan(context, e.pesan, gagal: true);
+      // Belum masuk -> buka halaman Login.
+      if (e.perluMasuk) Navigator.pushNamed(context, Rute.login);
     }
   }
 

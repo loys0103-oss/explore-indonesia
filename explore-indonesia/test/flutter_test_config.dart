@@ -7,11 +7,13 @@
 // - metode pembayaran -> data contoh
 // - pengumuman dari admin -> tidak diambil
 // - akun (login/daftar/profil) -> akun lokal
+// - favorit -> disimpan di browser
 // Tes yang khusus menguji API memakai pengirim palsu (MockClient), lihat
 // wisata_api_test.dart dan langkah234_api_test.dart.
 import 'dart:async';
 
 import 'package:explore_indonesia/data/auth_repository.dart';
+import 'package:explore_indonesia/data/favorit_repository.dart';
 import 'package:explore_indonesia/data/notifikasi_repository.dart';
 import 'package:explore_indonesia/data/pemesanan_repository.dart';
 import 'package:explore_indonesia/data/sumber_metode_pembayaran.dart';
@@ -23,5 +25,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   PemesananRepository.sumberMetode = SumberMetodeLokal();
   NotifikasiRepository.ambilPengumuman = null;
   AuthRepository.pakaiApi = false; // akun contoh lokal (Sarah / jelajah123)
+  FavoritRepository.pakaiApi = false; // favorit disimpan di browser
   await testMain();
 }

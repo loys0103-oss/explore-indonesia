@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AkunController;
 use App\Http\Controllers\Api\AktivitasController;
 use App\Http\Controllers\Api\DestinasiController;
+use App\Http\Controllers\Api\FavoritController;
 use App\Http\Controllers\Api\KulinerController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PembayaranController;
@@ -28,6 +29,12 @@ Route::prefix('akun')->group(function () {
         Route::get('profil', [AkunController::class, 'profil']);
         Route::put('profil', [AkunController::class, 'ubahProfil']);
         Route::post('keluar', [AkunController::class, 'keluar']);
+
+        // Favorit milik pengguna yang login (Langkah 6).
+        Route::get('favorit', [FavoritController::class, 'index']);
+        Route::post('favorit', [FavoritController::class, 'store']);
+        Route::delete('favorit/{destinasiId}', [FavoritController::class, 'destroy'])
+            ->whereNumber('destinasiId');
     });
 });
 
