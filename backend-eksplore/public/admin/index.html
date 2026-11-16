@@ -402,7 +402,16 @@ const MODUL = {
       {kunci:'alamat', label:'Alamat Lengkap', tipe:'text'},
       {kunci:'deskripsi', label:'Deskripsi', tipe:'textarea'},
       {kunci:'status', label:'Status', tipe:'select', pilihan:['Aktif','Draf','Nonaktif'], setengah:true},
-      {kunci:'populer', label:'Tampil di "Destinasi Populer"?', tipe:'select', pilihan:['Tidak','Ya'], setengah:true, keData:v=>v==='Ya', keForm:v=>v?'Ya':'Tidak'}
+      {kunci:'populer', label:'Tampil di "Destinasi Populer"?', tipe:'select', pilihan:['Tidak','Ya'], setengah:true, keData:v=>v==='Ya', keForm:v=>v?'Ya':'Tidak'},
+      // ---- Kolom tambahan untuk aplikasi Flutter (semuanya boleh kosong) ----
+      {kunci:'ringkasan', label:'Ringkasan (satu baris)', tipe:'text', petunjuk:'mis. Kaldera Vulkanik Aktif'},
+      {kunci:'subkategori', label:'Subkategori (khusus Alam)', tipe:'select', pilihan:['-','Gunung','Air Terjun','Danau','Hutan','Bukit'], setengah:true, keData:v=>v==='-'?null:v, keForm:v=>v||'-'},
+      {kunci:'jamBuka', label:'Jam Buka', tipe:'text', setengah:true, petunjuk:'mis. 06.00 - 18.00 WIB'},
+      {kunci:'latitude', label:'Latitude', tipe:'number', langkah:'any', min:-90, maks:90, bolehKosong:true, setengah:true, petunjuk:'mis. -7.9425'},
+      {kunci:'longitude', label:'Longitude', tipe:'number', langkah:'any', min:-180, maks:180, bolehKosong:true, setengah:true, petunjuk:'mis. 112.9530'},
+      {kunci:'label', label:'Label (pisahkan dengan koma)', tipe:'text', petunjuk:'mis. Gunung, Petualangan',
+        keData:v=>v.split(',').map(s=>s.trim()).filter(Boolean), keForm:v=>(v||[]).join(', ')},
+      {kunci:'foto', label:'Nama file foto (di assets Flutter)', tipe:'text', petunjuk:'mis. bromo.jpg', keData:v=>v.trim()||null}
     ]
   },
   aktivitas:{
@@ -740,7 +749,7 @@ function bukaForm(kunci, id){
     let input;
     if(f.tipe==='select') input = `<select name="${f.kunci}">${pilihan.map(p=>`<option ${p==nilai?'selected':''}>${aman(p)}</option>`).join('')}</select>`;
     else if(f.tipe==='textarea') input = `<textarea name="${f.kunci}" ${f.wajib?'required':''}>${aman(nilai)}</textarea>`;
-    else input = `<input name="${f.kunci}" type="${f.tipe}" ${f.langkah?`step="${f.langkah}"`:''} ${f.tipe==='number'?'min="0"':''} value="${aman(nilai)}" ${f.wajib?'required':''}>`;
+    else input = `<input name="${f.kunci}" type="${f.tipe}" ${f.langkah?`step="${f.langkah}"`:''} ${f.tipe==='number'?`min="${f.min ?? 0}"`:''} ${f.maks!==undefined?`max="${f.maks}"`:''} ${f.petunjuk?`placeholder="${aman(f.petunjuk)}"`:''} value="${aman(nilai)}" ${f.wajib?'required':''}>`;
     return `<div class="bidang" style="${f.setengah?'':'grid-column:1/-1'}"><label>${f.label}${f.wajib?' <span style="color:var(--merah)">*</span>':''}</label>${input}</div>`;
   }).join('');
   bukaModal(`${lama?'Edit':(m.labelTambah||'Tambah '+m.label)}`, `
@@ -753,7 +762,8 @@ function bukaForm(kunci, id){
     const hasil = {};
     m.form.forEach(f=>{
       let v = fd.get(f.kunci);
-      if(f.tipe==='number') v = Number(v||0);
+      // Angka: kotak kosong jadi 0, kecuali kolom yang boleh kosong (mis. latitude) jadi null.
+      if(f.tipe==='number') v = (f.bolehKosong && String(v).trim()==='') ? null : Number(v||0);
       if(f.keData) v = f.keData(v);
       hasil[f.kunci]=v;
     });

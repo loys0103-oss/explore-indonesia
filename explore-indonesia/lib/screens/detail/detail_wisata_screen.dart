@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/wisata_repository.dart';
@@ -50,10 +51,18 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Baca id wisata dari argumen halaman (hanya sekali).
-    if (_data == null) {
-      final id = ModalRoute.of(context)?.settings.arguments;
-      _data = WisataRepository().ambilDetailLengkap(id is int ? id : -1);
-    }
+    if (_data == null) _muat();
+  }
+
+  void _muat() {
+    final id = ModalRoute.of(context)?.settings.arguments;
+    _data = WisataRepository().ambilDetailLengkap(id is int ? id : -1);
+  }
+
+  /// Tombol "Coba Lagi" saat data gagal diambil dari server.
+  void _cobaLagi() {
+    WisataRepository.muatUlang();
+    setState(_muat);
   }
 
   Future<void> _ubahFavorit(DetailWisata d) async {
@@ -102,6 +111,22 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          // Server mati / tidak bisa dihubungi -> beda dengan "tidak ditemukan".
+          final e = snapshot.error;
+          return Scaffold(
+            appBar: AppBar(),
+            body: KeadaanKosong(
+              ikon: Icons.wifi_off_rounded,
+              judul: tr('Gagal memuat data', 'Failed to load data'),
+              pesan: e is ApiException
+                  ? e.pesan
+                  : tr('Terjadi kesalahan.', 'Something went wrong.'),
+              labelTombol: tr('Coba Lagi', 'Try Again'),
+              onTombol: _cobaLagi,
+            ),
           );
         }
         final d = snapshot.data;

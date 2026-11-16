@@ -19,13 +19,18 @@ class PetaLokasi extends StatelessWidget {
 
   final Wisata wisata;
 
-  String get _koordinat =>
-      '${wisata.latitude.toStringAsFixed(4)}, '
-      '${wisata.longitude.toStringAsFixed(4)}';
+  // Kalau koordinat belum diisi admin, tampilkan & cari lewat alamat saja
+  // (jangan ke titik 0,0 di tengah laut).
+  String get _koordinat => wisata.punyaKoordinat
+      ? '${wisata.latitude.toStringAsFixed(4)}, '
+            '${wisata.longitude.toStringAsFixed(4)}'
+      : wisata.lokasi;
 
   Uri get _tautanMaps => Uri.https('www.google.com', '/maps/search/', {
     'api': '1',
-    'query': '${wisata.latitude},${wisata.longitude}',
+    'query': wisata.punyaKoordinat
+        ? '${wisata.latitude},${wisata.longitude}'
+        : '${wisata.nama}, ${wisata.alamat}',
   });
 
   Future<void> _bukaMaps(BuildContext context) async {

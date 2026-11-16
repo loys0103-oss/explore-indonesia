@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/wisata_repository.dart';
@@ -56,6 +57,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   bool _memuat = true;
   bool _gagal = false;
+  String? _pesanGagal; // pesan dari server (mis. "Tidak bisa terhubung ke server")
   List<Wisata> _sorotan = [];
   List<PintasanKategori> _pintasan = [];
   List<Wisata> _populer = [];
@@ -112,11 +114,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
             .toList();
         _memuat = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _memuat = false;
         _gagal = true;
+        _pesanGagal = e is ApiException ? e.pesan : null;
       });
     }
   }
@@ -146,12 +149,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
       return KeadaanKosong(
         ikon: Icons.wifi_off_rounded,
         judul: tr('Gagal memuat data', 'Failed to load data'),
-        pesan: tr(
-          'Periksa koneksi internetmu, lalu coba lagi.',
-          'Check your internet connection, then try again.',
-        ),
+        pesan:
+            _pesanGagal ??
+            tr(
+              'Periksa koneksi internetmu, lalu coba lagi.',
+              'Check your internet connection, then try again.',
+            ),
         labelTombol: tr('Coba Lagi', 'Try Again'),
-        onTombol: _muat,
+        onTombol: () {
+          WisataRepository.muatUlang(); // ambil baru dari server
+          _muat();
+        },
       );
     }
 

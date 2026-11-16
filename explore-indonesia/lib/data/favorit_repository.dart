@@ -4,6 +4,7 @@ import '../models/wisata.dart';
 import 'auth_repository.dart';
 import 'data_contoh.dart';
 import 'penyimpanan_lokal.dart';
+import 'wisata_repository.dart';
 import '../utils/bahasa.dart';
 
 /// "Petugas" yang mengurus daftar wisata favorit pengguna yang sedang masuk.
@@ -73,13 +74,16 @@ class FavoritRepository extends ChangeNotifier {
   }
 
   /// Daftar wisata favorit pengguna yang sedang masuk.
+  /// Data wisatanya diambil dari sumber yang sama dengan Beranda/Jelajah
+  /// (API Laravel), jadi destinasi baru dari admin juga bisa difavoritkan.
   Future<List<Wisata>> ambilDaftar() async {
-    // TODO: ganti dengan API Laravel
+    // TODO: ganti dengan API Laravel (daftar favorit masih disimpan di browser)
     await Future.delayed(_jedaJaringan);
     final id = _idPengguna;
     if (id == null) return [];
     final daftar = _milik(id);
-    return DataContoh.wisata.where((w) => daftar.contains(w.id)).toList();
+    final semua = await WisataRepository().ambilSemua();
+    return semua.where((w) => daftar.contains(w.id)).toList();
   }
 
   /// Lupakan isi memori supaya dibaca ulang dari penyimpanan

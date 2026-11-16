@@ -3,42 +3,46 @@ import '../models/filter_wisata.dart';
 import '../models/kategori.dart';
 import '../models/wisata.dart';
 import 'data_contoh.dart';
-import 'istilah_pencarian.dart';
 import 'data_contoh_detail.dart';
+import 'istilah_pencarian.dart';
+import 'sumber_wisata.dart';
 
 /// Repository = "petugas gudang" untuk data wisata.
 ///
 /// Halaman tidak perlu tahu dari mana data berasal. Halaman cukup
 /// meminta ke petugas ini, misalnya `WisataRepository().ambilSemua()`.
-/// Sekarang petugas mengambil dari DataContoh. Nanti petugas mengambil
-/// dari API Laravel, dan halaman tidak perlu diubah sama sekali.
 ///
-/// Semua method memakai `Future` (= "janji data akan datang") karena
-/// mengambil data dari internet butuh waktu. Kita tiru jeda internet
-/// dengan `Future.delayed` supaya tampilan "memuat" bisa diuji sejak sekarang.
+/// Daftar wisata diambil dari [sumber]:
+/// - aplikasi: [SumberWisataApi] -> API Laravel (GET /api/destinasi)
+/// - tes:      [SumberWisataLokal] -> data contoh (lihat test/flutter_test_config.dart)
+///
+/// Kategori & subkategori masih dari data contoh (belum ada tabelnya di
+/// Laravel). Data pelengkap halaman Detail (galeri, fasilitas, tiket,
+/// aktivitas, kuliner sekitar, ulasan) juga masih dari data contoh,
+/// dicocokkan lewat NAMA destinasi (lihat [cocokkanWisataLokal]).
 class WisataRepository {
-  // Jeda pura-pura, seolah-olah sedang mengambil data dari server.
+  /// Sumber daftar wisata yang dipakai semua halaman.
+  static SumberWisata sumber = SumberWisataApi();
+
+  // Jeda pura-pura untuk data yang masih dari data contoh (kategori).
   static const _jedaJaringan = Duration(milliseconds: 400);
 
+  /// Lupakan data yang sudah diingat, supaya permintaan berikutnya
+  /// mengambil data baru dari server (dipakai tombol "Coba Lagi").
+  static void muatUlang() => sumber.lupakan();
+
   /// Semua wisata.
-  Future<List<Wisata>> ambilSemua() async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    return List.of(DataContoh.wisata);
-  }
+  Future<List<Wisata>> ambilSemua() => sumber.ambilSemua();
 
   /// Wisata yang ditandai populer.
   Future<List<Wisata>> ambilPopuler() async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    return DataContoh.wisata.where((w) => w.populer).toList();
+    final semua = await sumber.ambilSemua();
+    return semua.where((w) => w.populer).toList();
   }
 
   /// Wisata yang paling baru ditambahkan (untuk bagian "Wisata Terbaru").
   Future<List<Wisata>> ambilTerbaru({int jumlah = 5}) async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    final daftar = List.of(DataContoh.wisata)
+    final daftar = List.of(await sumber.ambilSemua())
       ..sort((a, b) => b.dibuatPada.compareTo(a.dibuatPada));
     return daftar.take(jumlah).toList();
   }
@@ -46,9 +50,7 @@ class WisataRepository {
   /// Beberapa wisata unggulan (rating tertinggi) untuk banner Beranda
   /// yang bisa digeser.
   Future<List<Wisata>> ambilSorotan({int jumlah = 3}) async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    final daftar = List.of(DataContoh.wisata)
+    final daftar = List.of(await sumber.ambilSemua())
       ..sort((a, b) => b.rating.compareTo(a.rating));
     return daftar.take(jumlah).toList();
   }
@@ -62,14 +64,13 @@ class WisataRepository {
   Future<List<Wisata>> cari([
     FilterWisata filter = const FilterWisata(),
   ]) async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
+    final semua = await sumber.ambilSemua();
 
     final namaKategori = {for (final k in DataContoh.kategori) k.id: k.nama};
     final kunci = filter.kataKunci.trim().toLowerCase();
     bool mengandung(String teks) => teks.toLowerCase().contains(kunci);
 
-    final hasil = DataContoh.wisata.where((w) {
+    final hasil = semua.where((w) {
       if (filter.kategoriId != null && w.kategoriId != filter.kategoriId) {
         return false;
       }
@@ -115,19 +116,14 @@ class WisataRepository {
 
   /// Daftar lokasi (provinsi) yang punya wisata, untuk filter lokasi.
   Future<List<String>> ambilDaftarLokasi() async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    final lokasi = DataContoh.wisata.map((w) => w.lokasi).toSet().toList()
-      ..sort();
-    return lokasi;
+    final semua = await sumber.ambilSemua();
+    return semua.map((w) => w.lokasi).toSet().toList()..sort();
   }
 
-  /// Satu wisata berdasarkan id. Hasilnya null kalau tidak ditemukan.
-  /// (Detail lengkap: galeri, fasilitas, aktivitas, dst. dibuat di Tahap 5.)
+  /// Satu wisata berdasarkan id. Hasilnya null kalau tidak ditemukan
+  /// (termasuk destinasi yang berstatus Draf/Nonaktif di admin).
   Future<Wisata?> ambilDetail(int id) async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    for (final w in DataContoh.wisata) {
+    for (final w in await sumber.ambilSemua()) {
       if (w.id == id) return w;
     }
     return null;
@@ -137,10 +133,14 @@ class WisataRepository {
   /// fasilitas + aktivitas + kuliner sekitar + jenis tiket + ulasan.
   /// Hasilnya null kalau wisata tidak ditemukan.
   Future<DetailWisata?> ambilDetailLengkap(int id) async {
-    // TODO: ganti dengan API Laravel
     final wisata = await ambilDetail(id);
     if (wisata == null) return null;
-    bool milik(int wisataId) => wisataId == id;
+
+    // Data pelengkap masih dari data contoh -> cari pasangannya lewat nama.
+    // TODO: ganti dengan API Laravel (Langkah 2: ulasan, aktivitas, kuliner).
+    final idLokal = cocokkanWisataLokal(wisata.nama)?.id;
+    bool milik(int wisataId) => idLokal != null && wisataId == idLokal;
+
     final kategori = {for (final k in DataContoh.kategori) k.id: k};
     final sub = kategori[wisata.subkategoriId];
     return DetailWisata(
@@ -166,21 +166,21 @@ class WisataRepository {
   /// Semua kategori, termasuk subkategori (untuk menampilkan nama kategori
   /// di kartu wisata).
   Future<List<Kategori>> ambilSemuaKategori() async {
-    // TODO: ganti dengan API Laravel
+    // TODO: ganti dengan API Laravel (belum ada tabel kategori)
     await Future.delayed(_jedaJaringan);
     return List.of(DataContoh.kategori);
   }
 
   /// Kategori utama (Alam, Pantai, Kuliner).
   Future<List<Kategori>> ambilKategoriUtama() async {
-    // TODO: ganti dengan API Laravel
+    // TODO: ganti dengan API Laravel (belum ada tabel kategori)
     await Future.delayed(_jedaJaringan);
     return DataContoh.kategori.where((k) => !k.adalahSubkategori).toList();
   }
 
   /// Subkategori dari satu kategori (misal subkategori Alam).
   Future<List<Kategori>> ambilSubkategori(int kategoriId) async {
-    // TODO: ganti dengan API Laravel
+    // TODO: ganti dengan API Laravel (belum ada tabel kategori)
     await Future.delayed(_jedaJaringan);
     return DataContoh.kategori.where((k) => k.parentId == kategoriId).toList();
   }
@@ -188,7 +188,7 @@ class WisataRepository {
   /// Tombol kategori di Beranda: Alam, Pantai, Gunung, Kuliner, Budaya,
   /// Air Terjun. Setiap tombol membawa saringan untuk halaman Jelajah.
   Future<List<PintasanKategori>> ambilPintasanKategori() async {
-    // TODO: ganti dengan API Laravel
+    // TODO: ganti dengan API Laravel (belum ada tabel kategori)
     await Future.delayed(_jedaJaringan);
     Kategori? cariSlug(String slug) {
       for (final k in DataContoh.kategori) {

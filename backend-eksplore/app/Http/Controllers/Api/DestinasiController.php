@@ -82,6 +82,16 @@ class DestinasiController extends Controller
             'populer' => ['sometimes', 'boolean'],
             'deskripsi' => ['sometimes', 'nullable', 'string'],
             'alamat' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // Kolom tambahan untuk aplikasi Flutter (semuanya boleh kosong):
+            'ringkasan' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'jamBuka' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
+            'label' => ['sometimes', 'nullable', 'array'],
+            'label.*' => ['string', 'max:50'],
+            'subkategori' => ['sometimes', 'nullable', 'in:Gunung,Air Terjun,Danau,Hutan,Bukit'],
+            // Hanya nama file gambar (tanpa folder), mis. 'bromo.jpg'.
+            'foto' => ['sometimes', 'nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp)$/i'],
         ];
     }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../data/api_client.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/wisata_repository.dart';
 import '../../models/filter_wisata.dart';
@@ -64,6 +65,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
   List<Wisata> _hasil = [];
   bool _memuat = true;
+  String? _pesanGagal; // terisi kalau data gagal diambil dari server
   int _nomorPencarian = 0; // untuk mengabaikan hasil pencarian yang lama
   Timer? _jedaKetik; // tunggu pengguna berhenti mengetik dulu
 
@@ -83,10 +85,17 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
   /// Muat daftar kategori dan lokasi (untuk tombol-tombol pilihan).
   Future<void> _muatPilihan() async {
-    final hasil = await Future.wait([
-      _repo.ambilSemuaKategori(),
-      _repo.ambilDaftarLokasi(),
-    ]);
+    final List<Object> hasil;
+    try {
+      hasil = await Future.wait([
+        _repo.ambilSemuaKategori(),
+        _repo.ambilDaftarLokasi(),
+      ]);
+    } catch (_) {
+      // Pesan gagal sudah ditampilkan oleh _cari(); tombol pilihan dibiarkan
+      // kosong dan dimuat lagi saat "Coba Lagi" ditekan.
+      return;
+    }
     if (!mounted) return;
     final semua = hasil[0] as List<Kategori>;
     setState(() {
@@ -108,13 +117,31 @@ class _JelajahScreenState extends State<JelajahScreen> {
   Future<void> _cari() async {
     final nomor = ++_nomorPencarian;
     setState(() => _memuat = true);
-    final hasil = await _repo.cari(_filter);
-    // Abaikan hasil lama kalau sudah ada pencarian yang lebih baru.
-    if (!mounted || nomor != _nomorPencarian) return;
-    setState(() {
-      _hasil = hasil;
-      _memuat = false;
-    });
+    try {
+      final hasil = await _repo.cari(_filter);
+      // Abaikan hasil lama kalau sudah ada pencarian yang lebih baru.
+      if (!mounted || nomor != _nomorPencarian) return;
+      setState(() {
+        _hasil = hasil;
+        _memuat = false;
+        _pesanGagal = null;
+      });
+    } catch (e) {
+      if (!mounted || nomor != _nomorPencarian) return;
+      setState(() {
+        _memuat = false;
+        _pesanGagal = e is ApiException
+            ? e.pesan
+            : tr('Terjadi kesalahan.', 'Something went wrong.');
+      });
+    }
+  }
+
+  /// Tombol "Coba Lagi" saat data gagal diambil dari server.
+  void _cobaLagi() {
+    WisataRepository.muatUlang();
+    _muatPilihan();
+    _cari();
   }
 
   void _ubahFilter(FilterWisata baru) {
@@ -333,6 +360,20 @@ class _JelajahScreenState extends State<JelajahScreen> {
         const SliverFillRemaining(
           hasScrollBody: false,
           child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (_pesanGagal != null) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: KeadaanKosong(
+            ikon: Icons.wifi_off_rounded,
+            judul: tr('Gagal memuat data', 'Failed to load data'),
+            pesan: _pesanGagal!,
+            labelTombol: tr('Coba Lagi', 'Try Again'),
+            onTombol: _cobaLagi,
+          ),
         ),
       ];
     }

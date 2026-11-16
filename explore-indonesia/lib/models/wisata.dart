@@ -80,4 +80,60 @@ class Wisata {
     populer: json['populer'] == true || json['populer'] == 1,
     dibuatPada: keTanggal(json['created_at']),
   );
+
+  /// Membaca satu baris tabel `destinasi` dari API Laravel kita
+  /// (GET /api/destinasi). Nama kolomnya mengikuti admin, jadi perlu
+  /// "diterjemahkan" ke nama yang dipakai aplikasi:
+  ///
+  /// | Laravel (destinasi)   | Flutter (Wisata)        |
+  /// |-----------------------|-------------------------|
+  /// | provinsi              | lokasi                  |
+  /// | harga                 | hargaMulai              |
+  /// | jamBuka               | jamOperasional          |
+  /// | foto ('bromo.jpg')    | fotoUtama (alamat aset) |
+  /// | kategori ('Alam')     | kategoriId (1)          |
+  /// | subkategori ('Gunung')| subkategoriId (11)      |
+  ///
+  /// [idKategori] = peta nama kategori/subkategori -> id, mis. {'Alam': 1}.
+  /// [jumlahUlasan] belum ada di tabel destinasi, jadi diberikan dari luar.
+  factory Wisata.dariDestinasiApi(
+    Map<String, dynamic> json, {
+    required Map<String, int> idKategori,
+    int jumlahUlasan = 0,
+  }) {
+    final id = keInt(json['id']);
+    final foto = (json['foto'] as String?)?.trim() ?? '';
+    return Wisata(
+      id: id,
+      kategoriId: idKategori[json['kategori']] ?? 0,
+      subkategoriId: idKategori[json['subkategori']],
+      nama: json['nama'] ?? '',
+      lokasi: json['provinsi'] ?? '',
+      alamat: json['alamat'] ?? '',
+      ringkasan: json['ringkasan'] ?? '',
+      deskripsi: json['deskripsi'] ?? '',
+      hargaMulai: keInt(json['harga']),
+      jamOperasional: json['jamBuka'] ?? '',
+      // Kosong di server = 0. Peta lokasi lalu memakai alamat (lihat PetaLokasi).
+      latitude: keDouble(json['latitude']),
+      longitude: keDouble(json['longitude']),
+      rating: keDouble(json['rating']),
+      jumlahUlasan: jumlahUlasan,
+      // Untuk sekarang kolom foto berisi NAMA FILE di assets/images/contoh/.
+      // Kalau nanti berisi alamat internet (http...), dipakai apa adanya.
+      fotoUtama: foto.isEmpty
+          ? ''
+          : foto.startsWith('http')
+          ? foto
+          : 'assets/images/contoh/$foto',
+      label: List<String>.from(json['label'] ?? const []),
+      populer: json['populer'] == true || json['populer'] == 1,
+      // Tabel destinasi tidak punya tanggal dibuat. Nomor id dipakai sebagai
+      // gantinya: id lebih besar = ditambahkan lebih baru ("Wisata Terbaru").
+      dibuatPada: DateTime(2025).add(Duration(days: id)),
+    );
+  }
+
+  /// Apakah koordinat peta diisi? (0,0 berarti kosong.)
+  bool get punyaKoordinat => latitude != 0 || longitude != 0;
 }
