@@ -88,8 +88,8 @@ class _LoginScreenState extends State<LoginScreen> {
     tampilkanPesan(
       context,
       tr(
-        'Atur ulang kata sandi akan tersedia setelah aplikasi terhubung ke server.',
-        'Password reset will be available once the app is connected to the server.',
+        'Atur ulang kata sandi belum tersedia. Hubungi Pusat Bantuan untuk bantuan.',
+        'Password reset is not available yet. Contact the Help Center for assistance.',
       ),
     );
   }

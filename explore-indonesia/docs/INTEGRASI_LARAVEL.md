@@ -1,6 +1,6 @@
 # Integrasi Flutter ↔ Laravel — Explore Indonesia
 
-> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–4 selesai).
+> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–5 selesai).
 > Dokumen versi sebelumnya berisi *rancangan* tabel berbahasa Inggris
 > (`destinations`, `bookings`, …). Rancangan itu **tidak dipakai**: tabel
 > yang benar-benar dibuat mengikuti data admin (`DATA_AWAL` di
@@ -50,7 +50,7 @@ Semua tabel ada di schema `laravel` Supabase. Setiap tabel punya alamat:
 | `tips` | judul, kategori, ringkasan, status | ✅ | ❓ perlu keputusan (§6) |
 | `pembayaran` | nama, jenis, biaya, aktif | ✅ | ✅ Metode Pembayaran (yang aktif) |
 | `promo` | kode, diskon, untuk, berlaku, kuota, terpakai, aktif | ✅ | — (fitur belum ada di Flutter) |
-| `pengguna` | nama, email, hp, bergabung, status *(belum ada password)* | ✅ | ⏳ Langkah 5 |
+| `pengguna` | nama, email, hp, **password** *(hash, tidak pernah dikirim API)*, bergabung, status | ✅ | ✅ Daftar, Login, Profil, Keluar |
 | `pemesanan` | kode, nama, email, hp, destinasi *(nama)*, tglPesan, tglKunjung, jumlah, total, metode, status | ✅ | ⏳ Langkah 7 |
 | `ulasan` | nama, destinasi *(nama)*, rating, komentar, tanggal, status | ✅ | ✅ Detail (status Tampil) + jumlah ulasan |
 | `notifikasi` | judul, pesan, tujuan, tanggal | ✅ | ✅ Notifikasi (tujuan "Semua pengguna") |
@@ -60,7 +60,31 @@ Alamat tambahan:
 | Alamat | Isi | Dipakai oleh |
 |---|---|---|
 | `GET /api/admin/semua` | kesepuluh tabel sekaligus (±2,6 detik) | admin saat dibuka |
+| `POST /api/akun/daftar` | isi: nama, email, hp, password → pengguna baru (status Aktif, bergabung hari ini). Tidak memberi token | Flutter, Daftar |
+| `POST /api/akun/masuk` | isi: identitas (email **atau** no. HP), password → `{token, pengguna}`. Diblokir → 403 | Flutter, Login |
+| `GET /api/akun/profil` 🔒 | data pemilik token | Flutter, saat dibuka ulang |
+| `PUT /api/akun/profil` 🔒 | isi: nama, hp (email tidak bisa diubah) | Flutter, Edit Profil |
+| `POST /api/akun/keluar` 🔒 | menghapus token yang dipakai | Flutter, tombol Keluar |
 | `GET /api/destinasi/{id}/pelengkap` | `{ulasan: [status Tampil, terbaru dulu], aktivitas: [status Aktif], kuliner: [status Aktif]}` untuk satu destinasi | Flutter, halaman Detail Wisata |
+
+🔒 = butuh header `Authorization: Bearer <token>` (Laravel Sanctum, tabel
+`personal_access_tokens`). Daftar & masuk dibatasi **10 kali per menit** per
+alamat IP (lebih dari itu → 429).
+
+Aturan akun (`AkunController`):
+- Kata sandi minimal 8 karakter, disimpan sebagai hash bcrypt (kolom `password`).
+  Pengguna contoh lama (Sarah, Budi, Ivana, Aurel, Kevin) diberi kata sandi
+  contoh **`jelajah123`** oleh migration.
+- Email disimpan huruf kecil dan tidak boleh kembar. No. HP dirapikan dulu
+  (`+62 812-3456-7890` = `081234567890`) dan tidak boleh dipakai akun lain.
+  Login dengan no. HP hanya bisa kalau nomornya dipakai **satu** akun saja
+  (Sarah & Budi di data contoh memakai nomor yang sama → harus pakai email).
+- Pesan "email/kata sandi salah" sengaja sama, supaya orang lain tidak bisa
+  menebak email yang terdaftar. Status Diblokir baru diberitahukan setelah
+  kata sandinya benar.
+- Admin mengubah status jadi **Diblokir** atau menghapus pengguna → semua
+  token pengguna itu dihapus, sehingga aplikasinya langsung keluar.
+- Semua pesan error berbahasa Indonesia.
 
 `GET /api/destinasi` juga mengirim **`jumlahUlasan`**: banyaknya ulasan
 berstatus Tampil, dihitung dari tabel `ulasan`. Ini **bukan kolom tabel**,
@@ -80,14 +104,15 @@ Catatan tabel:
 
 | File | Tugas |
 |---|---|
-| `lib/data/api_client.dart` | `ApiClient.ambil('/destinasi')`: kirim GET, ubah error jadi `ApiException` dengan pesan yang bisa ditampilkan. Alamat bawaan `http://127.0.0.1:8000/api`, bisa diganti dengan `--dart-define=API_URL=...` |
+| `lib/data/api_client.dart` | `ApiClient.ambil` (GET), `kirim` (POST), `ubah` (PUT). `ApiClient.token` ikut dikirim sebagai `Authorization: Bearer`. Error diubah jadi `ApiException` dengan pesan yang bisa ditampilkan (422 → pesan isian pertama dari Laravel, 401 → sesi berakhir, 429 → tunggu 1 menit). Alamat bawaan `http://127.0.0.1:8000/api`, bisa diganti dengan `--dart-define=API_URL=...` |
 | `lib/data/sumber_wisata.dart` | `SumberWisataApi`: daftar wisata (hanya status **Aktif**, diingat 30 detik) + `ambilPelengkap()` (ulasan/aktivitas/kuliner, selalu diambil baru). `SumberWisataLokal`: data contoh untuk tes. `cocokkanWisataLokal(nama)` mencari pasangan di data contoh |
 | `lib/data/wisata_repository.dart` | `WisataRepository.sumber` menentukan sumber data. Halaman tidak berubah cara pakainya |
 | `lib/data/sumber_metode_pembayaran.dart` | `SumberMetodeApi` (GET /api/pembayaran, hanya `aktif`) dan `SumberMetodeLokal`. `metodeDariApi()` menerjemahkan baris tabel |
 | `lib/data/notifikasi_repository.dart` | `muatPengumuman()` mengambil GET /api/notifikasi dan menggabungkannya dengan notifikasi lokal |
+| `lib/data/auth_repository.dart` | `AuthRepository.pakaiApi` (true di aplikasi). Login menyimpan token; kalau **Ingat saya** dicentang, token + data pengguna disimpan di browser (`sesi_token_v1`, `sesi_pengguna`) sehingga tetap masuk setelah dibuka ulang. Saat dibuka ulang, `segarkanProfil()` menanyakan GET /akun/profil: token ditolak → dikeluarkan dan diarahkan ke Login; server mati → tetap memakai data tersimpan |
 | `lib/models/*.dart` | `Wisata.dariDestinasiApi`, `Ulasan.dariApi`, `Aktivitas.dariApi`, `Kuliner.dariApi`, `Notifikasi.dariApi` menerjemahkan kolom Laravel |
-| `test/flutter_test_config.dart` | Semua tes otomatis memakai data contoh (wisata, metode) dan tidak mengambil pengumuman → tes tidak butuh server |
-| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart` | Tes API dengan server palsu (`MockClient`) |
+| `test/flutter_test_config.dart` | Semua tes otomatis memakai data contoh (wisata, metode) dan tidak mengambil pengumuman, akun lokal (`AuthRepository.pakaiApi = false`) → tes tidak butuh server |
+| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart`, `test/langkah5_akun_api_test.dart` | Tes API dengan server palsu (`MockClient`) |
 
 Paket baru: **`http`** (buatan tim Dart). CORS sudah diperiksa: Laravel
 mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
@@ -103,7 +128,7 @@ mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
 | Detail Wisata — ulasan, aktivitas, kuliner sekitar | API `/destinasi/{id}/pelengkap` | ✅ Langkah 2 |
 | Detail Wisata — galeri, fasilitas, tiket | data contoh, dicocokkan lewat **nama** destinasi | ❌ belum ada tabel |
 | Favorit | daftar id di browser + data wisata dari API | ⚠️ sebagian |
-| Login, Daftar, Edit Profil | akun contoh + akun lokal di browser | ⏳ Langkah 5 |
+| Login, Daftar, Edit Profil, Keluar | API `/akun/...` + token Sanctum. Foto profil masih di browser (tabel belum punya kolom foto) | ✅ Langkah 5 |
 | Booking, Konfirmasi, Pesanan, Detail Pesanan, Status Pembayaran, E-Tiket | browser (localStorage) | ⏳ Langkah 7 |
 | Metode Pembayaran | API `pembayaran` (yang aktif) | ✅ Langkah 3 |
 | Notifikasi | notifikasi lokal (pesanan, pembayaran) + pengumuman dari API `notifikasi` | ✅ Langkah 4 |
@@ -159,7 +184,7 @@ Nama yang berbeda antara Supabase dan data contoh dicatat di
 | 2 | Detail: ulasan (status Tampil), aktivitas, kuliner sekitar | `ulasan`, `aktivitas`, `kuliner` | ✅ selesai (alamat `/pelengkap` + `jumlahUlasan`) |
 | 3 | Metode pembayaran (yang `aktif`) | `pembayaran` | ✅ selesai |
 | 4 | Notifikasi umum dari admin | `notifikasi` | ✅ selesai |
-| 5 | Akun: daftar, login, profil | `pengguna` | **ya**: password + login (Sanctum) |
+| 5 | Akun: daftar, login, profil, keluar | `pengguna` | ✅ selesai (kolom `password`, alamat `/akun/...`, Sanctum) |
 | 6 | Favorit | tabel baru | **ya** |
 | 7 | Pemesanan, pembayaran, e-tiket | `pemesanan` + tabel tiket baru | **ya**; status pesanan perlu diselaraskan |
 
@@ -171,6 +196,8 @@ Keputusan yang masih terbuka:
 5. **Foto aktivitas & kuliner**: tambah kolom `foto` (seperti destinasi)? Sekarang aktivitas memakai foto destinasinya, kuliner tanpa foto.
 6. **Biaya admin metode pembayaran** (`pembayaran.biaya`): sudah ada di API tetapi **belum dipakai** di total tagihan. Diputuskan bersama Langkah 7.
 7. **Penerima notifikasi**: tambah kolom penerima (mis. email) supaya notifikasi "Pengguna tertentu" bisa dikirim ke orangnya.
+8. **Lupa kata sandi**: perlu pengiriman email (belum ada). Sekarang tombolnya hanya menampilkan pesan.
+9. **Foto profil**: tambah kolom foto + unggah ke server? Sekarang foto disimpan di browser saja.
 
 ## 7. Batasan yang diketahui
 
@@ -185,8 +212,16 @@ Keputusan yang masih terbuka:
 - Tabel ulasan belum mencatat akun penulis; ulasan belum bisa ditulis dari aplikasi.
 - Favorit lama yang disimpan di browser memakai nomor id lama. Untuk id
   6–10 nomornya sekarang menunjuk destinasi lain. Favorit baru tidak terpengaruh.
-- API belum dikunci login: siapa pun yang tahu alamatnya bisa mengubah data.
-  Harus dikunci sebelum aplikasi dipakai orang lain.
+- API tabel (`/api/pengguna`, `/api/pemesanan`, …) belum dikunci login admin:
+  siapa pun yang tahu alamatnya bisa mengubah data. Yang sudah dikunci token
+  baru `/api/akun/profil` dan `/api/akun/keluar`. Harus dikunci sebelum aplikasi
+  dipakai orang lain.
+- Data di browser (pesanan, favorit, notifikasi, foto profil) dikelompokkan per
+  **id pengguna**. Sarah (id 1) sama di data contoh dan Supabase, jadi datanya
+  tetap. Akun lain yang dulu dibuat lokal (id ≥ 1000) tidak bisa login lagi:
+  daftar ulang lewat aplikasi.
+- Kata sandi contoh `jelajah123` dan petunjuknya di halaman Login hanya untuk
+  latihan; hapus sebelum dipakai sungguhan.
 - Kategori & subkategori masih tetap di aplikasi (belum ada tabelnya).
 
 ## 8. Cara menjalankan & mengetes

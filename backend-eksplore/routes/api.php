@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AkunController;
 use App\Http\Controllers\Api\AktivitasController;
 use App\Http\Controllers\Api\DestinasiController;
 use App\Http\Controllers\Api\KulinerController;
@@ -13,6 +14,22 @@ use App\Http\Controllers\Api\TipsController;
 use App\Http\Controllers\Api\UlasanController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Akun wisatawan (aplikasi Flutter) — Langkah 5.
+// Daftar & masuk dibatasi 10 kali per menit, supaya kata sandi tidak bisa
+// ditebak dengan mencoba berkali-kali.
+Route::prefix('akun')->group(function () {
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('daftar', [AkunController::class, 'daftar']);
+        Route::post('masuk', [AkunController::class, 'masuk']);
+    });
+    // Butuh token: header "Authorization: Bearer <token>"
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('profil', [AkunController::class, 'profil']);
+        Route::put('profil', [AkunController::class, 'ubahProfil']);
+        Route::post('keluar', [AkunController::class, 'keluar']);
+    });
+});
 
 // Admin: ambil kesepuluh tabel sekaligus dalam satu permintaan (dipakai saat admin dibuka).
 Route::get('admin/semua', [AdminController::class, 'semua']);

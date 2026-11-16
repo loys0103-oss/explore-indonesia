@@ -11,6 +11,8 @@ import '../models/pengguna.dart';
 /// - apakah onboarding sudah pernah dilihat
 /// - data pengguna yang sedang masuk (kalau "Ingat saya" dicentang)
 ///
+/// - token login dari server (kalau "Ingat saya" dicentang)
+///
 /// Kata sandi TIDAK PERNAH disimpan di sini.
 class PenyimpananLokal {
   PenyimpananLokal._(); // tidak perlu dibuat objeknya, semua method static
@@ -57,7 +59,20 @@ class PenyimpananLokal {
   static Future<void> simpanSesi(Pengguna pengguna) =>
       _p.setString(_kunciSesi, jsonEncode(pengguna.toJson()));
 
-  static Future<void> hapusSesi() => _p.remove(_kunciSesi);
+  static Future<void> hapusSesi() async {
+    await _p.remove(_kunciSesi);
+    await _p.remove(_kunciToken);
+  }
+
+  // ---------- Token login dari server (Laravel Sanctum) ----------
+  // Disimpan hanya kalau "Ingat saya" dicentang, supaya pengguna tetap
+  // masuk setelah aplikasi dibuka ulang. Ikut terhapus saat keluar.
+  static const _kunciToken = 'sesi_token_v1';
+
+  static String? ambilToken() => _prefs?.getString(_kunciToken);
+
+  static Future<void> simpanToken(String token) =>
+      _p.setString(_kunciToken, token);
 
   // ---------- Catatan umum (pesanan, notifikasi, profil, preferensi) ----------
   // Dipakai repository selama API Laravel belum ada. Kalau penyimpanan belum

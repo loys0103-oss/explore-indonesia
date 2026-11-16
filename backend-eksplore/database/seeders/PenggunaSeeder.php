@@ -24,7 +24,13 @@ class PenggunaSeeder extends Seeder
 
         foreach ($data as $baris) {
             // Kalau email sudah ada, datanya diperbarui (tidak dobel).
-            Pengguna::updateOrCreate(['email' => $baris['email']], $baris);
+            $pengguna = Pengguna::updateOrCreate(['email' => $baris['email']], $baris);
+
+            // Kata sandi contoh untuk mencoba login dari Flutter (di-hash
+            // otomatis). Kata sandi yang sudah ada tidak ditimpa.
+            if (! $pengguna->password) {
+                $pengguna->update(['password' => 'jelajah123']);
+            }
         }
     }
 }

@@ -51,6 +51,13 @@ class PenggunaController extends Controller
 
         $pengguna->update($data);
 
+        // Diblokir admin -> semua token login pengguna ini dihapus, jadi
+        // aplikasi Flutter-nya langsung tidak bisa dipakai lagi (harus login,
+        // dan login akan ditolak selama statusnya Diblokir).
+        if ($pengguna->status === 'Diblokir') {
+            $pengguna->tokens()->delete();
+        }
+
         return $pengguna->fresh();
     }
 
@@ -60,6 +67,7 @@ class PenggunaController extends Controller
      */
     public function destroy(Pengguna $pengguna)
     {
+        $pengguna->tokens()->delete(); // token login ikut dihapus
         $pengguna->delete();
 
         return response()->json(['pesan' => 'Pengguna berhasil dihapus']);

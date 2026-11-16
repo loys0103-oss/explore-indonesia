@@ -1,6 +1,6 @@
 import 'json_bantu.dart';
 
-/// Bentuk data tabel `users` (akun pengguna).
+/// Bentuk data tabel `pengguna` di Laravel (akun wisatawan).
 ///
 /// Nama class-nya "Pengguna" (bukan "User") supaya tidak tertukar dengan
 /// class bawaan paket lain. Kata sandi TIDAK pernah disimpan di sini;
@@ -24,7 +24,8 @@ class Pengguna {
     id: keInt(json['id']),
     nama: json['name'] ?? json['nama'] ?? '', // Laravel memakai "name"
     email: json['email'] ?? '',
-    telepon: json['telepon'] ?? json['phone'] ?? '',
+    // Tabel pengguna di Laravel memakai kolom "hp".
+    telepon: json['telepon'] ?? json['hp'] ?? json['phone'] ?? '',
     foto: json['foto'],
   );
 

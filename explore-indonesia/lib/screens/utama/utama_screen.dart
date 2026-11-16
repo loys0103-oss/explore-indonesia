@@ -65,6 +65,7 @@ class _UtamaScreenState extends State<UtamaScreen> {
     UtamaScreen.permintaanTab.addListener(_bacaPermintaanTab);
     _bacaPermintaanTab();
     PreferensiRepository.instance.addListener(_preferensiBerubah);
+    AuthRepository.instance.addListener(_periksaSesi);
     // Ambil pengumuman dari admin, supaya angka di ikon lonceng ikut benar.
     NotifikasiRepository.instance.muatPengumuman();
     // Penjaga: Home hanya untuk pengguna yang sudah masuk. Di Chrome,
@@ -95,6 +96,17 @@ class _UtamaScreenState extends State<UtamaScreen> {
     if (mounted) gambarUlangSemua(context as Element);
   }
 
+  /// Server menolak sesi (token tidak berlaku, misalnya akun diblokir
+  /// admin): tampilkan alasannya, lalu kembali ke halaman Login.
+  void _periksaSesi() {
+    final auth = AuthRepository.instance;
+    final pesan = auth.pesanSesiBerakhir;
+    if (auth.sudahMasuk || pesan == null || !mounted) return;
+    auth.pesanSesiBerakhir = null;
+    tampilkanPesan(context, pesan, gagal: true);
+    Navigator.pushNamedAndRemoveUntil(context, Rute.login, (_) => false);
+  }
+
   void _bacaPermintaanTab() {
     final tab = UtamaScreen.permintaanTab.value;
     if (tab == null) return;
@@ -106,6 +118,7 @@ class _UtamaScreenState extends State<UtamaScreen> {
   void dispose() {
     UtamaScreen.permintaanTab.removeListener(_bacaPermintaanTab);
     PreferensiRepository.instance.removeListener(_preferensiBerubah);
+    AuthRepository.instance.removeListener(_periksaSesi);
     super.dispose();
   }
 
