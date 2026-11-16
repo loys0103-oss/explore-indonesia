@@ -93,9 +93,11 @@ class Wisata {
   /// | foto ('bromo.jpg')    | fotoUtama (alamat aset) |
   /// | kategori ('Alam')     | kategoriId (1)          |
   /// | subkategori ('Gunung')| subkategoriId (11)      |
+  /// | jumlahUlasan (hitungan)| jumlahUlasan           |
   ///
   /// [idKategori] = peta nama kategori/subkategori -> id, mis. {'Alam': 1}.
-  /// [jumlahUlasan] belum ada di tabel destinasi, jadi diberikan dari luar.
+  /// `jumlahUlasan` bukan kolom tabel: dihitung server dari tabel ulasan
+  /// (yang berstatus Tampil). Kalau tidak dikirim, dipakai [jumlahUlasan].
   factory Wisata.dariDestinasiApi(
     Map<String, dynamic> json, {
     required Map<String, int> idKategori,
@@ -118,7 +120,9 @@ class Wisata {
       latitude: keDouble(json['latitude']),
       longitude: keDouble(json['longitude']),
       rating: keDouble(json['rating']),
-      jumlahUlasan: jumlahUlasan,
+      jumlahUlasan: json.containsKey('jumlahUlasan')
+          ? keInt(json['jumlahUlasan'])
+          : jumlahUlasan,
       // Untuk sekarang kolom foto berisi NAMA FILE di assets/images/contoh/.
       // Kalau nanti berisi alamat internet (http...), dipakai apa adanya.
       fotoUtama: foto.isEmpty

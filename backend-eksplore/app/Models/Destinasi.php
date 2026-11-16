@@ -32,6 +32,8 @@ class Destinasi extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'label' => 'array',
+            // Bukan kolom tabel: dihitung dari tabel ulasan di GET /api/destinasi.
+            'jumlahUlasan' => 'integer',
         ];
     }
 }

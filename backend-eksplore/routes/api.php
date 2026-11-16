@@ -17,6 +17,10 @@ use Illuminate\Support\Facades\Route;
 // Admin: ambil kesepuluh tabel sekaligus dalam satu permintaan (dipakai saat admin dibuka).
 Route::get('admin/semua', [AdminController::class, 'semua']);
 
+// Data pelengkap halaman Detail Wisata di aplikasi Flutter
+// (ulasan Tampil + aktivitas Aktif + kuliner Aktif) dalam satu permintaan.
+Route::get('destinasi/{destinasi}/pelengkap', [DestinasiController::class, 'pelengkap']);
+
 // Destinasi: GET /api/destinasi, POST /api/destinasi,
 // GET/PUT/PATCH/DELETE /api/destinasi/{destinasi}
 Route::apiResource('destinasi', DestinasiController::class)

@@ -65,6 +65,8 @@ class _UtamaScreenState extends State<UtamaScreen> {
     UtamaScreen.permintaanTab.addListener(_bacaPermintaanTab);
     _bacaPermintaanTab();
     PreferensiRepository.instance.addListener(_preferensiBerubah);
+    // Ambil pengumuman dari admin, supaya angka di ikon lonceng ikut benar.
+    NotifikasiRepository.instance.muatPengumuman();
     // Penjaga: Home hanya untuk pengguna yang sudah masuk. Di Chrome,
     // orang bisa mengetik alamat /#/beranda langsung; kalau belum login,
     // arahkan ke Login (setelah layar pertama selesai digambar).

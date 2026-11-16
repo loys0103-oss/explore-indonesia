@@ -29,4 +29,18 @@ class Ulasan {
     komentar: json['komentar'] ?? '',
     tanggal: keTanggal(json['created_at']),
   );
+
+  /// Membaca satu baris tabel `ulasan` dari API Laravel kita
+  /// (nama, destinasi, rating, komentar, tanggal, status).
+  /// Ulasan terhubung ke destinasi lewat NAMA, jadi id wisatanya diberikan.
+  factory Ulasan.dariApi(Map<String, dynamic> json, {required int wisataId}) =>
+      Ulasan(
+        id: keInt(json['id']),
+        wisataId: wisataId,
+        userId: 0, // tabel ulasan belum mencatat akun penulisnya
+        namaPengguna: json['nama'] ?? '',
+        rating: keInt(json['rating']),
+        komentar: json['komentar'] ?? '',
+        tanggal: keTanggal(json['tanggal']),
+      );
 }

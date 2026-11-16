@@ -21,6 +21,25 @@ class KartuKuliner extends StatelessWidget {
       ? '${(kuliner.jarakKm * 1000).round()} m'
       : '${kuliner.jarakKm.toStringAsFixed(1).replaceAll('.', ',')} km';
 
+  /// Baris "lokasi • jarak". Data dari admin belum punya lokasi & jarak,
+  /// jadi bagian yang kosong tidak ditampilkan (bukan "0 m dari lokasi").
+  String? get _barisLokasi {
+    final adaJarak = kuliner.jarakKm > 0;
+    final adaLokasi = kuliner.lokasi.isNotEmpty;
+    if (!adaJarak && !adaLokasi) return null;
+    if (!adaJarak) return kuliner.lokasi;
+    final jarak = tr('$_jarak dari lokasi', '$_jarak from the site');
+    return adaLokasi ? '${kuliner.lokasi} • $jarak' : jarak;
+  }
+
+  /// Satu harga kalau min = maks (harga rata-rata dari admin), rentang kalau beda.
+  String get _harga => kuliner.hargaMin == kuliner.hargaMaks
+      ? tr(
+          '± ${Format.harga(kuliner.hargaMin)} / orang',
+          '± ${Format.harga(kuliner.hargaMin)} / person',
+        )
+      : '${Format.harga(kuliner.hargaMin)} - ${Format.harga(kuliner.hargaMaks)}';
+
   @override
   Widget build(BuildContext context) {
     final k = kuliner;
@@ -63,14 +82,13 @@ class KartuKuliner extends StatelessWidget {
                         warna: AppColors.navy,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr(
-                        '${k.lokasi} • $_jarak dari lokasi',
-                        '${k.lokasi} • $_jarak from the site',
+                    if (_barisLokasi != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        _barisLokasi!,
+                        style: AppTeks.inter(11.5, warna: AppColors.teks),
                       ),
-                      style: AppTeks.inter(11.5, warna: AppColors.teks),
-                    ),
+                    ],
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -81,10 +99,12 @@ class KartuKuliner extends StatelessWidget {
                         ),
                         const SizedBox(width: 2),
                         Text(
-                          tr(
-                            '${k.rating.toStringAsFixed(1)} (${Format.angkaRingkas(k.jumlahUlasan)} ulasan)',
-                            '${k.rating.toStringAsFixed(1)} (${Format.angkaRingkas(k.jumlahUlasan)} reviews)',
-                          ),
+                          k.jumlahUlasan > 0
+                              ? tr(
+                                  '${k.rating.toStringAsFixed(1)} (${Format.angkaRingkas(k.jumlahUlasan)} ulasan)',
+                                  '${k.rating.toStringAsFixed(1)} (${Format.angkaRingkas(k.jumlahUlasan)} reviews)',
+                                )
+                              : k.rating.toStringAsFixed(1),
                           style: AppTeks.inter(11.5, warna: AppColors.teks),
                         ),
                       ],
@@ -94,17 +114,21 @@ class KartuKuliner extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            teksData(k.deskripsi, k.deskripsiEn),
-            style: AppTeks.jakarta(13, tinggiBaris: 1.45),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            tr('Menu rekomendasi', 'Recommended menu'),
-            style: AppTeks.subjudul,
-          ),
-          const SizedBox(height: 4),
+          if (k.deskripsi.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              teksData(k.deskripsi, k.deskripsiEn),
+              style: AppTeks.jakarta(13, tinggiBaris: 1.45),
+            ),
+          ],
+          if (k.menuRekomendasi.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              tr('Menu rekomendasi', 'Recommended menu'),
+              style: AppTeks.subjudul,
+            ),
+            const SizedBox(height: 4),
+          ],
           for (final m in k.menuRekomendasi)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -133,7 +157,7 @@ class KartuKuliner extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${Format.harga(k.hargaMin)} - ${Format.harga(k.hargaMaks)}',
+                  _harga,
                   style: AppTeks.jakarta(
                     13.5,
                     tebal: FontWeight.w800,

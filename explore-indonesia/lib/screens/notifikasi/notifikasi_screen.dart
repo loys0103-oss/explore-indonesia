@@ -27,6 +27,35 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
   final _repo = NotifikasiRepository.instance;
   String? _kelompok; // null = semua
 
+  @override
+  void initState() {
+    super.initState();
+    // Pengumuman dari admin selalu diambil baru saat halaman ini dibuka.
+    _repo.muatPengumuman(paksa: true);
+  }
+
+  /// Baris kecil di atas daftar kalau pengumuman dari server gagal dimuat.
+  /// Notifikasi lokal (pesanan, pembayaran) tetap tampil di bawahnya.
+  Widget _barisGagal(String pesan) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+    decoration: BoxDecoration(
+      color: AppColors.primerMuda,
+      borderRadius: BorderRadius.circular(AppUkuran.sudutSedang),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.wifi_off_rounded, size: 18, color: AppColors.pudar),
+        const SizedBox(width: 8),
+        Expanded(child: Text(pesan, style: AppTeks.kecil)),
+        TextButton(
+          onPressed: () => _repo.muatPengumuman(paksa: true),
+          child: Text(tr('Coba Lagi', 'Try Again')),
+        ),
+      ],
+    ),
+  );
+
   void _buka(Notifikasi n) {
     _repo.tandaiDibaca(n.id);
     if (n.pemesananId != null) {
@@ -77,12 +106,22 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           appBar: AppBar(title: Text(tr('Notifikasi', 'Notifications'))),
           body: semua.isEmpty
               ? KeadaanKosong(
-                  ikon: Icons.notifications_none_rounded,
+                  ikon: _repo.galatPengumuman == null
+                      ? Icons.notifications_none_rounded
+                      : Icons.wifi_off_rounded,
                   judul: tr('Belum ada notifikasi', 'No notifications yet'),
-                  pesan: tr(
-                    'Info pesanan, pembayaran, dan pengingat kunjungan akan muncul di sini.',
-                    'Booking, payment, and visit reminder updates will appear here.',
-                  ),
+                  pesan:
+                      _repo.galatPengumuman ??
+                      tr(
+                        'Info pesanan, pembayaran, dan pengingat kunjungan akan muncul di sini.',
+                        'Booking, payment, and visit reminder updates will appear here.',
+                      ),
+                  labelTombol: _repo.galatPengumuman == null
+                      ? null
+                      : tr('Coba Lagi', 'Try Again'),
+                  onTombol: _repo.galatPengumuman == null
+                      ? null
+                      : () => _repo.muatPengumuman(paksa: true),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(
@@ -92,6 +131,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                     24,
                   ),
                   children: [
+                    if (_repo.galatPengumuman != null)
+                      _barisGagal(_repo.galatPengumuman!),
                     // Wrap: kalau layar sempit, tombol "Tandai Semua Dibaca"
                     // turun ke baris berikutnya (tidak terpotong).
                     Wrap(

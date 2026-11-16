@@ -56,6 +56,29 @@ class Kuliner {
         .map((m) => MenuKuliner.fromJson(m as Map<String, dynamic>))
         .toList(),
   );
+
+  /// Membaca satu baris tabel `kuliner` dari API Laravel kita
+  /// (nama, destinasi, jenis, hargaRata, jamBuka, rating, status).
+  /// Tabel itu belum punya foto, lokasi, jarak, deskripsi, dan menu:
+  /// semuanya dikosongkan, dan KartuKuliner menyembunyikan bagian yang kosong.
+  factory Kuliner.dariApi(Map<String, dynamic> json, {required int wisataId}) {
+    final harga = keInt(json['hargaRata']);
+    final jenis = (json['jenis'] as String?)?.trim() ?? '';
+    return Kuliner(
+      id: keInt(json['id']),
+      wisataId: wisataId,
+      nama: json['nama'] ?? '',
+      foto: '',
+      lokasi: '',
+      jarakKm: 0,
+      deskripsi: '',
+      hargaMin: harga, // harga rata-rata -> ditampilkan sebagai satu harga
+      hargaMaks: harga,
+      jamBuka: json['jamBuka'] ?? '',
+      rating: keDouble(json['rating']),
+      label: [if (jenis.isNotEmpty) jenis], // mis. "Masakan Tradisional"
+    );
+  }
 }
 
 /// Satu menu andalan di tempat kuliner (misal "Bakso Spesial Rusuk Kuah Rempah").

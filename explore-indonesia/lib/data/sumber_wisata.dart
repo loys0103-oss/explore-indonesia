@@ -1,30 +1,54 @@
 import 'dart:async';
 
+import '../models/aktivitas.dart';
+import '../models/kuliner.dart';
+import '../models/ulasan.dart';
 import '../models/wisata.dart';
 import 'api_client.dart';
 import 'data_contoh.dart';
+import 'data_contoh_detail.dart';
 
-/// "Sumber" daftar wisata untuk [WisataRepository].
+/// Ulasan, aktivitas, dan kuliner sekitar untuk satu wisata
+/// (bagian bawah halaman Detail Wisata).
+class PelengkapDetail {
+  const PelengkapDetail({
+    this.ulasan = const [],
+    this.aktivitas = const [],
+    this.kuliner = const [],
+  });
+
+  final List<Ulasan> ulasan;
+  final List<Aktivitas> aktivitas;
+  final List<Kuliner> kuliner;
+}
+
+/// "Sumber" data wisata untuk [WisataRepository].
 ///
 /// Perumpamaan: repository adalah petugas gudang, sumber adalah truk
-/// pemasoknya. Petugas tidak peduli truk mana yang datang; isinya sama-sama
-/// daftar [Wisata]. Ada dua truk:
+/// pemasoknya. Petugas tidak peduli truk mana yang datang; isinya sama.
+/// Ada dua truk:
 /// - [SumberWisataApi]   -> mengambil dari API Laravel (dipakai aplikasi).
 /// - [SumberWisataLokal] -> memakai data contoh (dipakai tes, tanpa server).
 abstract class SumberWisata {
   /// Semua wisata yang boleh tampil di aplikasi.
   Future<List<Wisata>> ambilSemua();
 
+  /// Ulasan, aktivitas, dan kuliner sekitar untuk [wisata].
+  Future<PelengkapDetail> ambilPelengkap(Wisata wisata);
+
   /// Lupakan data yang sudah diingat, supaya permintaan berikutnya
   /// mengambil data baru (mis. setelah tombol "Coba Lagi").
   void lupakan() {}
 }
 
-/// Mengambil wisata dari GET /api/destinasi.
+/// Mengambil wisata dari GET /api/destinasi dan data pelengkap dari
+/// GET /api/destinasi/{id}/pelengkap.
 ///
 /// - Hanya destinasi berstatus **Aktif** yang tampil (Draf/Nonaktif disembunyikan).
-/// - Hasil diingat selama [lamaIngat] supaya Beranda (yang meminta 6 hal
-///   sekaligus) cukup sekali menghubungi server.
+/// - Daftar wisata diingat selama [lamaIngat] supaya Beranda (yang meminta
+///   6 hal sekaligus) cukup sekali menghubungi server.
+/// - Data pelengkap SELALU diambil baru setiap halaman Detail dibuka,
+///   supaya perubahan dari admin (mis. ulasan disembunyikan) langsung terlihat.
 class SumberWisataApi extends SumberWisata {
   SumberWisataApi({this.lamaIngat = const Duration(seconds: 30)});
 
@@ -65,18 +89,40 @@ class SumberWisataApi extends SumberWisata {
     return [
       for (final baris in json.whereType<Map<String, dynamic>>())
         if (baris['status'] == 'Aktif')
-          Wisata.dariDestinasiApi(
-            baris,
-            idKategori: idKategori,
-            // Jumlah ulasan belum ada di tabel destinasi. SEMENTARA diambil
-            // dari data contoh (sama dengan daftar ulasan di halaman Detail),
-            // sampai tabel ulasan disambungkan di Langkah 2.
-            jumlahUlasan:
-                cocokkanWisataLokal(baris['nama'] as String? ?? '')
-                    ?.jumlahUlasan ??
-                0,
-          ),
+          // jumlahUlasan dihitung server dari tabel ulasan (status Tampil).
+          Wisata.dariDestinasiApi(baris, idKategori: idKategori),
     ];
+  }
+
+  @override
+  Future<PelengkapDetail> ambilPelengkap(Wisata wisata) async {
+    final json = await ApiClient.ambil('/destinasi/${wisata.id}/pelengkap');
+    if (json is! Map<String, dynamic>) {
+      throw ApiException('Format data pelengkap dari server tidak dikenal.');
+    }
+    List<Map<String, dynamic>> daftar(String kunci) =>
+        (json[kunci] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    return PelengkapDetail(
+      ulasan: [
+        for (final u in daftar('ulasan'))
+          Ulasan.dariApi(u, wisataId: wisata.id),
+      ],
+      aktivitas: [
+        for (final a in daftar('aktivitas'))
+          // Tabel aktivitas belum punya foto -> pakai foto destinasinya.
+          Aktivitas.dariApi(
+            a,
+            wisataId: wisata.id,
+            fotoCadangan: wisata.fotoUtama,
+          ),
+      ],
+      kuliner: [
+        for (final k in daftar('kuliner'))
+          Kuliner.dariApi(k, wisataId: wisata.id),
+      ],
+    );
   }
 
   @override
@@ -96,6 +142,21 @@ class SumberWisataLokal extends SumberWisata {
     await Future.delayed(_jedaJaringan);
     return List.of(DataContoh.wisata);
   }
+
+  @override
+  Future<PelengkapDetail> ambilPelengkap(Wisata wisata) async {
+    final idLokal = cocokkanWisataLokal(wisata.nama)?.id;
+    bool milik(int wisataId) => idLokal != null && wisataId == idLokal;
+    return PelengkapDetail(
+      ulasan: DataContohDetail.ulasan.where((u) => milik(u.wisataId)).toList()
+        ..sort((a, b) => b.tanggal.compareTo(a.tanggal)),
+      aktivitas: DataContohDetail.aktivitas
+          .where((a) => milik(a.wisataId))
+          .toList(),
+      kuliner: DataContohDetail.kuliner.where((k) => milik(k.wisataId)).toList()
+        ..sort((a, b) => a.jarakKm.compareTo(b.jarakKm)),
+    );
+  }
 }
 
 /// Nama di Supabase yang berbeda dengan nama di data contoh Flutter.
@@ -106,9 +167,8 @@ const _namaLain = {'kepulauan raja ampat': 'raja ampat'};
 /// server, berdasarkan NAMA (bukan id, karena nomor id-nya bisa berbeda).
 ///
 /// Dipakai untuk data pelengkap yang belum punya tabel di Laravel:
-/// galeri, fasilitas, tiket, aktivitas, kuliner sekitar, ulasan.
-/// Hasilnya null kalau destinasi itu tidak ada di data contoh
-/// (mis. Taman Laut Bunaken, Pantai Sangihe).
+/// galeri, fasilitas, tiket. Hasilnya null kalau destinasi itu tidak ada
+/// di data contoh (mis. Taman Laut Bunaken, Pantai Sangihe).
 Wisata? cocokkanWisataLokal(String nama) {
   final kunci = nama.trim().toLowerCase();
   final dicari = _namaLain[kunci] ?? kunci;

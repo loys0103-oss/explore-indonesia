@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api_client.dart';
 import '../../data/pemesanan_repository.dart';
 import '../../models/metode_pembayaran.dart';
 import '../../models/pemesanan.dart';
@@ -10,6 +11,7 @@ import '../../theme/app_ukuran.dart';
 import '../../utils/format.dart';
 import '../../widgets/bilah_bawah.dart';
 import '../../widgets/kartu_putih.dart';
+import '../../widgets/keadaan_kosong.dart';
 import '../../widgets/label_simulasi.dart';
 import '../../widgets/logo_metode.dart';
 import '../../widgets/pesan_singkat.dart';
@@ -32,8 +34,11 @@ class MetodePembayaranScreen extends StatefulWidget {
 
 class _MetodePembayaranScreenState extends State<MetodePembayaranScreen> {
   final _repo = PemesananRepository.instance;
-  late final Future<List<MetodePembayaran>> _daftar = _repo
-      .ambilMetodePembayaran();
+  late Future<List<MetodePembayaran>> _daftar = _repo.ambilMetodePembayaran();
+
+  /// Tombol "Coba Lagi" saat daftar metode gagal diambil dari server.
+  void _cobaLagi() =>
+      setState(() => _daftar = _repo.ambilMetodePembayaran());
   String? _dipilih;
   bool _memuat = false;
 
@@ -96,10 +101,38 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen> {
       body: FutureBuilder<List<MetodePembayaran>>(
         future: _daftar,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            final e = snapshot.error;
+            return KeadaanKosong(
+              ikon: Icons.wifi_off_rounded,
+              judul: tr('Gagal memuat data', 'Failed to load data'),
+              pesan: e is ApiException
+                  ? e.pesan
+                  : tr('Terjadi kesalahan.', 'Something went wrong.'),
+              labelTombol: tr('Coba Lagi', 'Try Again'),
+              onTombol: _cobaLagi,
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final semua = snapshot.data!;
+          if (semua.isEmpty) {
+            // Semua saklar "Tampil di Aplikasi" di admin sedang mati.
+            return KeadaanKosong(
+              ikon: Icons.payments_outlined,
+              judul: tr(
+                'Belum ada metode pembayaran',
+                'No payment methods available',
+              ),
+              pesan: tr(
+                'Metode pembayaran sedang tidak tersedia. Coba lagi nanti.',
+                'Payment methods are currently unavailable. Please try again later.',
+              ),
+              labelTombol: tr('Coba Lagi', 'Try Again'),
+              onTombol: _cobaLagi,
+            );
+          }
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppUkuran.tepiHalaman,

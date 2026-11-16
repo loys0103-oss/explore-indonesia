@@ -16,10 +16,10 @@ import 'sumber_wisata.dart';
 /// - aplikasi: [SumberWisataApi] -> API Laravel (GET /api/destinasi)
 /// - tes:      [SumberWisataLokal] -> data contoh (lihat test/flutter_test_config.dart)
 ///
-/// Kategori & subkategori masih dari data contoh (belum ada tabelnya di
-/// Laravel). Data pelengkap halaman Detail (galeri, fasilitas, tiket,
-/// aktivitas, kuliner sekitar, ulasan) juga masih dari data contoh,
-/// dicocokkan lewat NAMA destinasi (lihat [cocokkanWisataLokal]).
+/// Halaman Detail: ulasan, aktivitas, dan kuliner sekitar juga dari
+/// [sumber] (API). Kategori & subkategori, galeri, fasilitas, dan tiket
+/// masih dari data contoh (belum ada tabelnya di Laravel), dicocokkan
+/// lewat NAMA destinasi (lihat [cocokkanWisataLokal]).
 class WisataRepository {
   /// Sumber daftar wisata yang dipakai semua halaman.
   static SumberWisata sumber = SumberWisataApi();
@@ -136,8 +136,12 @@ class WisataRepository {
     final wisata = await ambilDetail(id);
     if (wisata == null) return null;
 
-    // Data pelengkap masih dari data contoh -> cari pasangannya lewat nama.
-    // TODO: ganti dengan API Laravel (Langkah 2: ulasan, aktivitas, kuliner).
+    // Ulasan, aktivitas, kuliner sekitar -> dari sumber (API Laravel).
+    final pelengkap = await sumber.ambilPelengkap(wisata);
+
+    // Galeri, fasilitas, tiket belum punya tabel di Laravel -> masih dari
+    // data contoh, dicocokkan lewat NAMA destinasi.
+    // TODO: ganti dengan API Laravel (butuh tabel galeri/fasilitas/tiket).
     final idLokal = cocokkanWisataLokal(wisata.nama)?.id;
     bool milik(int wisataId) => idLokal != null && wisataId == idLokal;
 
@@ -152,14 +156,10 @@ class WisataRepository {
       fasilitas: DataContohDetail.fasilitas
           .where((f) => milik(f.wisataId))
           .toList(),
-      aktivitas: DataContohDetail.aktivitas
-          .where((a) => milik(a.wisataId))
-          .toList(),
-      kuliner: DataContohDetail.kuliner.where((k) => milik(k.wisataId)).toList()
-        ..sort((a, b) => a.jarakKm.compareTo(b.jarakKm)),
+      aktivitas: pelengkap.aktivitas,
+      kuliner: pelengkap.kuliner,
       tiket: DataContohDetail.tiket.where((t) => milik(t.wisataId)).toList(),
-      ulasan: DataContohDetail.ulasan.where((u) => milik(u.wisataId)).toList()
-        ..sort((a, b) => b.tanggal.compareTo(a.tanggal)),
+      ulasan: pelengkap.ulasan,
     );
   }
 

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Aktivitas;
 use App\Models\Destinasi;
+use App\Models\Kuliner;
+use App\Models\Ulasan;
 use Illuminate\Http\Request;
 
 class DestinasiController extends Controller
@@ -11,10 +14,50 @@ class DestinasiController extends Controller
     /**
      * GET /api/destinasi
      * Menampilkan semua destinasi, urut dari id terkecil.
+     * Ikut dikirim "jumlahUlasan" = banyaknya ulasan berstatus Tampil
+     * (dihitung dari tabel ulasan, BUKAN kolom di tabel destinasi).
      */
     public function index()
     {
-        return Destinasi::orderBy('id')->get();
+        return Destinasi::query()
+            ->select('destinasi.*')
+            ->selectSub(
+                Ulasan::query()
+                    ->selectRaw('count(*)')
+                    ->whereColumn('ulasan.destinasi', 'destinasi.nama')
+                    ->where('ulasan.status', 'Tampil'),
+                'jumlahUlasan'
+            )
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * GET /api/destinasi/{id}/pelengkap
+     * Data pelengkap untuk halaman Detail Wisata di aplikasi, dalam SATU
+     * permintaan (lebih cepat daripada tiga permintaan terpisah):
+     * - ulasan    : hanya yang berstatus Tampil, terbaru di atas
+     * - aktivitas : hanya yang berstatus Aktif
+     * - kuliner   : hanya yang berstatus Aktif
+     * Dicocokkan lewat NAMA destinasi (sama seperti di admin).
+     */
+    public function pelengkap(Destinasi $destinasi)
+    {
+        return response()->json([
+            'ulasan' => Ulasan::where('destinasi', $destinasi->nama)
+                ->where('status', 'Tampil')
+                ->orderByDesc('tanggal')
+                ->orderByDesc('id')
+                ->get(),
+            'aktivitas' => Aktivitas::where('destinasi', $destinasi->nama)
+                ->where('status', 'Aktif')
+                ->orderBy('id')
+                ->get(),
+            'kuliner' => Kuliner::where('destinasi', $destinasi->nama)
+                ->where('status', 'Aktif')
+                ->orderBy('id')
+                ->get(),
+        ]);
     }
 
     /**

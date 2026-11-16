@@ -147,6 +147,32 @@ class Notifikasi {
     sumber: SumberNotifikasi.dariKode(json['sumber']),
   );
 
+  /// Membaca satu baris tabel `notifikasi` dari API Laravel kita
+  /// (judul, pesan, tujuan, tanggal) sebagai PENGUMUMAN dari admin.
+  ///
+  /// - [id] dibuat NEGATIF (id server 2 -> -2) supaya tidak pernah sama
+  ///   dengan id notifikasi lokal (1, 2, 3, ...).
+  /// - Tabel di server tidak mencatat "sudah dibaca"; nilainya diberikan
+  ///   dari penyimpanan lokal per akun.
+  /// - [kode] kosong -> teks yang tampil = judul & pesan apa adanya.
+  factory Notifikasi.dariApi(
+    Map<String, dynamic> json, {
+    required int userId,
+    bool sudahDibaca = false,
+  }) => Notifikasi(
+    id: -keInt(json['id']),
+    userId: userId,
+    kategori: KategoriNotifikasi.informasiAplikasi,
+    judul: json['judul'] ?? '',
+    isi: json['pesan'] ?? '',
+    waktu: keTanggal(json['tanggal']),
+    sudahDibaca: sudahDibaca,
+    sumber: SumberNotifikasi.server,
+  );
+
+  /// Id baris di tabel server (hanya untuk notifikasi dari server).
+  int get idServer => -id;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'user_id': userId,

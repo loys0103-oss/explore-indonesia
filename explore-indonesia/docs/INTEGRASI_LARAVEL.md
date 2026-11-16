@@ -1,6 +1,6 @@
 # Integrasi Flutter ↔ Laravel — Explore Indonesia
 
-> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026**.
+> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–4 selesai).
 > Dokumen versi sebelumnya berisi *rancangan* tabel berbahasa Inggris
 > (`destinations`, `bookings`, …). Rancangan itu **tidak dipakai**: tabel
 > yang benar-benar dibuat mengikuti data admin (`DATA_AWAL` di
@@ -45,18 +45,26 @@ Semua tabel ada di schema `laravel` Supabase. Setiap tabel punya alamat:
 | Tabel | Kolom | Dipakai admin | Dipakai Flutter |
 |---|---|---|---|
 | `destinasi` | nama, provinsi, kategori, harga, rating, status, populer, deskripsi, alamat, **ringkasan, jamBuka, latitude, longitude, label, subkategori, foto** | ✅ | ✅ Beranda, Jelajah, Detail, Favorit |
-| `aktivitas` | nama, destinasi *(nama)*, harga, kuota, status, deskripsi | ✅ | ⏳ Langkah 2 |
-| `kuliner` | nama, destinasi *(nama)*, jenis, hargaRata, jamBuka, rating, status | ✅ | ⏳ Langkah 2 |
+| `aktivitas` | nama, destinasi *(nama)*, harga, kuota, status, deskripsi | ✅ | ✅ Detail (status Aktif) |
+| `kuliner` | nama, destinasi *(nama)*, jenis, hargaRata, jamBuka, rating, status | ✅ | ✅ Detail (status Aktif) |
 | `tips` | judul, kategori, ringkasan, status | ✅ | ❓ perlu keputusan (§6) |
-| `pembayaran` | nama, jenis, biaya, aktif | ✅ | ⏳ Langkah 3 |
+| `pembayaran` | nama, jenis, biaya, aktif | ✅ | ✅ Metode Pembayaran (yang aktif) |
 | `promo` | kode, diskon, untuk, berlaku, kuota, terpakai, aktif | ✅ | — (fitur belum ada di Flutter) |
 | `pengguna` | nama, email, hp, bergabung, status *(belum ada password)* | ✅ | ⏳ Langkah 5 |
 | `pemesanan` | kode, nama, email, hp, destinasi *(nama)*, tglPesan, tglKunjung, jumlah, total, metode, status | ✅ | ⏳ Langkah 7 |
-| `ulasan` | nama, destinasi *(nama)*, rating, komentar, tanggal, status | ✅ | ⏳ Langkah 2 |
-| `notifikasi` | judul, pesan, tujuan, tanggal | ✅ | ⏳ Langkah 4 |
+| `ulasan` | nama, destinasi *(nama)*, rating, komentar, tanggal, status | ✅ | ✅ Detail (status Tampil) + jumlah ulasan |
+| `notifikasi` | judul, pesan, tujuan, tanggal | ✅ | ✅ Notifikasi (tujuan "Semua pengguna") |
 
-Alamat khusus admin: `GET /api/admin/semua` mengirim kesepuluh tabel
-sekaligus (dipakai saat admin dibuka, ±2,6 detik).
+Alamat tambahan:
+
+| Alamat | Isi | Dipakai oleh |
+|---|---|---|
+| `GET /api/admin/semua` | kesepuluh tabel sekaligus (±2,6 detik) | admin saat dibuka |
+| `GET /api/destinasi/{id}/pelengkap` | `{ulasan: [status Tampil, terbaru dulu], aktivitas: [status Aktif], kuliner: [status Aktif]}` untuk satu destinasi | Flutter, halaman Detail Wisata |
+
+`GET /api/destinasi` juga mengirim **`jumlahUlasan`**: banyaknya ulasan
+berstatus Tampil, dihitung dari tabel `ulasan`. Ini **bukan kolom tabel**,
+jadi admin tidak terpengaruh.
 
 Catatan tabel:
 - Tabel saling terhubung lewat **nama destinasi** (teks), bukan id. Mengganti
@@ -73,11 +81,13 @@ Catatan tabel:
 | File | Tugas |
 |---|---|
 | `lib/data/api_client.dart` | `ApiClient.ambil('/destinasi')`: kirim GET, ubah error jadi `ApiException` dengan pesan yang bisa ditampilkan. Alamat bawaan `http://127.0.0.1:8000/api`, bisa diganti dengan `--dart-define=API_URL=...` |
-| `lib/data/sumber_wisata.dart` | `SumberWisataApi` (dari API, hanya status **Aktif**, hasil diingat 30 detik) dan `SumberWisataLokal` (data contoh, untuk tes). `cocokkanWisataLokal(nama)` mencari pasangan di data contoh |
+| `lib/data/sumber_wisata.dart` | `SumberWisataApi`: daftar wisata (hanya status **Aktif**, diingat 30 detik) + `ambilPelengkap()` (ulasan/aktivitas/kuliner, selalu diambil baru). `SumberWisataLokal`: data contoh untuk tes. `cocokkanWisataLokal(nama)` mencari pasangan di data contoh |
 | `lib/data/wisata_repository.dart` | `WisataRepository.sumber` menentukan sumber data. Halaman tidak berubah cara pakainya |
-| `lib/models/wisata.dart` | `Wisata.dariDestinasiApi(...)` menerjemahkan kolom Laravel (§5) |
-| `test/flutter_test_config.dart` | Semua tes otomatis memakai `SumberWisataLokal` → tes tidak butuh server |
-| `test/wisata_api_test.dart` | Tes API dengan server palsu (`MockClient`) |
+| `lib/data/sumber_metode_pembayaran.dart` | `SumberMetodeApi` (GET /api/pembayaran, hanya `aktif`) dan `SumberMetodeLokal`. `metodeDariApi()` menerjemahkan baris tabel |
+| `lib/data/notifikasi_repository.dart` | `muatPengumuman()` mengambil GET /api/notifikasi dan menggabungkannya dengan notifikasi lokal |
+| `lib/models/*.dart` | `Wisata.dariDestinasiApi`, `Ulasan.dariApi`, `Aktivitas.dariApi`, `Kuliner.dariApi`, `Notifikasi.dariApi` menerjemahkan kolom Laravel |
+| `test/flutter_test_config.dart` | Semua tes otomatis memakai data contoh (wisata, metode) dan tidak mengambil pengumuman → tes tidak butuh server |
+| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart` | Tes API dengan server palsu (`MockClient`) |
 
 Paket baru: **`http`** (buatan tim Dart). CORS sudah diperiksa: Laravel
 mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
@@ -90,17 +100,29 @@ mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
 | Jelajah — daftar wisata | API `destinasi` | ✅ Langkah 1 |
 | Jelajah — Kuliner (makanan khas) | data contoh `data_kuliner.dart` | ❌ belum ada tabel |
 | Detail Wisata — info utama | API `destinasi` | ✅ Langkah 1 |
-| Detail Wisata — galeri, fasilitas, tiket, aktivitas, kuliner sekitar, ulasan | data contoh, dicocokkan lewat **nama** destinasi | ⏳ Langkah 2 (aktivitas, kuliner, ulasan); tiket/galeri/fasilitas belum ada tabel |
+| Detail Wisata — ulasan, aktivitas, kuliner sekitar | API `/destinasi/{id}/pelengkap` | ✅ Langkah 2 |
+| Detail Wisata — galeri, fasilitas, tiket | data contoh, dicocokkan lewat **nama** destinasi | ❌ belum ada tabel |
 | Favorit | daftar id di browser + data wisata dari API | ⚠️ sebagian |
 | Login, Daftar, Edit Profil | akun contoh + akun lokal di browser | ⏳ Langkah 5 |
-| Booking, Konfirmasi, Pesanan, Detail Pesanan, Pembayaran, E-Tiket | browser (localStorage) | ⏳ Langkah 7 |
-| Metode Pembayaran | data contoh | ⏳ Langkah 3 |
-| Notifikasi | browser (localStorage) | ⏳ Langkah 4 |
+| Booking, Konfirmasi, Pesanan, Detail Pesanan, Status Pembayaran, E-Tiket | browser (localStorage) | ⏳ Langkah 7 |
+| Metode Pembayaran | API `pembayaran` (yang aktif) | ✅ Langkah 3 |
+| Notifikasi | notifikasi lokal (pesanan, pembayaran) + pengumuman dari API `notifikasi` | ✅ Langkah 4 |
 | Tips | teks tetap `konten_tips.dart` | ❓ perlu keputusan |
 | Splash, Onboarding, Ketentuan, Pusat Bantuan, Bahasa | teks tetap aplikasi | — tidak perlu API |
 
-Tampilan **gagal memuat + tombol Coba Lagi** ada di Beranda, Jelajah, dan
-Detail Wisata.
+Tampilan **gagal memuat + tombol Coba Lagi** ada di Beranda, Jelajah,
+Detail Wisata, Metode Pembayaran, dan Notifikasi.
+
+### 4.1 Aturan penerjemahan Langkah 2–4
+
+| Data | Aturan |
+|---|---|
+| Ulasan | `nama` → nama penulis, `tanggal` → tanggal ulasan. Hanya status **Tampil** |
+| Aktivitas | hanya status **Aktif**. Tabel belum punya foto & durasi → foto = foto destinasinya, durasi tidak ditampilkan. `harga` & `kuota` tampil di kartu ("Rp450.000 / orang • kuota 20", harga 0 = "Gratis") |
+| Kuliner | hanya status **Aktif**. `jenis` → label, `hargaRata` → satu harga ("± Rp35.000 / orang"). Tabel belum punya foto, lokasi, jarak, deskripsi, menu → bagian itu disembunyikan di kartu |
+| Metode pembayaran | hanya `aktif = true`. Jenis → kelompok: Virtual Account, QR Code (QRIS), E-Wallet. **Kartu Kredit belum ditampilkan** (belum ada layar bayarnya). Kode, singkatan, keterangan, awalan VA simulasi diambil dari data contoh yang namanya cocok (`BRI Virtual Account (BRIVA)` = `BRI Virtual Account`); metode baru diberi kode `metode_<id>` & awalan VA `8<id 3 digit>` otomatis. **"Bayar di Lokasi" tidak ditampilkan lagi** (keputusan kelompok); pesanan lama yang memakainya tetap bisa dibuka |
+| Notifikasi | hanya tujuan **"Semua pengguna"** (tabel belum mencatat penerima, jadi "Pengguna tertentu" tidak bisa dipastikan untuk siapa). Tampil sebagai kategori Info, digabung dengan notifikasi lokal. id dibuat **negatif** (id server 2 → −2) supaya tidak bentrok dengan id lokal. Tanda "sudah dibaca" disimpan di browser per akun (`notifikasi_server_dibaca_v1`). Pengumuman tidak disimpan di browser: yang dihapus admin ikut hilang |
+| Kesegaran data | daftar wisata & pengumuman diingat 30 detik; data pelengkap Detail & metode pembayaran selalu diambil baru; halaman Notifikasi selalu mengambil pengumuman baru saat dibuka |
 
 ## 5. Pemetaan kolom destinasi → model `Wisata`
 
@@ -122,7 +144,7 @@ Detail Wisata.
 | populer | populer | |
 | foto (`bromo.jpg`) | fotoUtama (`assets/images/contoh/bromo.jpg`) | kosong → kotak abu-abu; `http…` dipakai apa adanya |
 | status | — | hanya `Aktif` yang tampil |
-| *(tidak ada)* | jumlahUlasan | **sementara** dari data contoh (cocok nama), 0 jika tidak ada |
+| jumlahUlasan *(hitungan, bukan kolom)* | jumlahUlasan | banyaknya ulasan Tampil di tabel `ulasan` |
 | *(tidak ada)* | dibuatPada | dari id (id besar = "Wisata Terbaru") |
 
 Nama yang berbeda antara Supabase dan data contoh dicatat di
@@ -134,9 +156,9 @@ Nama yang berbeda antara Supabase dan data contoh dicatat di
 |---|---|---|---|
 | 0 | Fondasi (`http`, `ApiClient`, CORS) | — | ✅ selesai |
 | 1 | Beranda, Jelajah, Detail (info) | `destinasi` | ✅ selesai |
-| 2 | Detail: ulasan (status Tampil), aktivitas, kuliner sekitar | `ulasan`, `aktivitas`, `kuliner` | tidak (mungkin tambah kolom foto/durasi) |
-| 3 | Metode pembayaran (yang `aktif`) | `pembayaran` | mungkin tambah kolom kode/kelompok |
-| 4 | Notifikasi umum dari admin | `notifikasi` | tidak |
+| 2 | Detail: ulasan (status Tampil), aktivitas, kuliner sekitar | `ulasan`, `aktivitas`, `kuliner` | ✅ selesai (alamat `/pelengkap` + `jumlahUlasan`) |
+| 3 | Metode pembayaran (yang `aktif`) | `pembayaran` | ✅ selesai |
+| 4 | Notifikasi umum dari admin | `notifikasi` | ✅ selesai |
 | 5 | Akun: daftar, login, profil | `pengguna` | **ya**: password + login (Sanctum) |
 | 6 | Favorit | tabel baru | **ya** |
 | 7 | Pemesanan, pembayaran, e-tiket | `pemesanan` + tabel tiket baru | **ya**; status pesanan perlu diselaraskan |
@@ -146,6 +168,9 @@ Keputusan yang masih terbuka:
 2. **Tiket**: buat tabel tiket per destinasi (Dewasa/Anak/Mancanegara)?
 3. **Status pesanan**: Flutter `aktif` = admin `Menunggu Konfirmasi` atau `Dikonfirmasi`?
 4. **Makanan khas** (Jelajah → Kuliner): buat tabel sendiri atau tetap data aplikasi?
+5. **Foto aktivitas & kuliner**: tambah kolom `foto` (seperti destinasi)? Sekarang aktivitas memakai foto destinasinya, kuliner tanpa foto.
+6. **Biaya admin metode pembayaran** (`pembayaran.biaya`): sudah ada di API tetapi **belum dipakai** di total tagihan. Diputuskan bersama Langkah 7.
+7. **Penerima notifikasi**: tambah kolom penerima (mis. email) supaya notifikasi "Pengguna tertentu" bisa dikirim ke orangnya.
 
 ## 7. Batasan yang diketahui
 
@@ -153,8 +178,11 @@ Keputusan yang masih terbuka:
   (mis. Bromo Rp 350.000), tetapi harga tiket di Detail/Booking masih dari
   data contoh (Bromo dewasa Rp 75.000). Selesai setelah tabel tiket dibuat.
 - Destinasi yang **tidak ada di data contoh** (Nusa Penida, Pantai Sangihe,
-  destinasi baru dari admin) tampil tanpa galeri, fasilitas, tiket, dan
-  ulasan, sehingga **belum bisa dipesan**.
+  destinasi baru dari admin) tampil tanpa galeri, fasilitas, dan tiket,
+  sehingga **belum bisa dipesan** (ulasan, aktivitas, kuliner sudah dari API).
+- `destinasi.rating` diisi admin, **tidak** dihitung dari tabel ulasan.
+  Jadi rating bisa berbeda dengan rata-rata ulasan yang tampil.
+- Tabel ulasan belum mencatat akun penulis; ulasan belum bisa ditulis dari aplikasi.
 - Favorit lama yang disimpan di browser memakai nomor id lama. Untuk id
   6–10 nomornya sekarang menunjuk destinasi lain. Favorit baru tidak terpengaruh.
 - API belum dikunci login: siapa pun yang tahu alamatnya bisa mengubah data.

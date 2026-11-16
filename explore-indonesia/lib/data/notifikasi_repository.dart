@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../models/notifikasi.dart';
 import '../utils/teks_notifikasi.dart';
+import '../utils/bahasa.dart';
+import 'api_client.dart';
 import 'auth_repository.dart';
 import 'penyimpanan_lokal.dart';
 
@@ -21,9 +23,111 @@ class NotifikasiRepository extends ChangeNotifier {
   static final NotifikasiRepository instance = NotifikasiRepository._();
 
   static const _kunciSimpan = 'notifikasi_v1';
+  static const _kunciDibacaServer = 'notifikasi_server_dibaca_v1';
 
   final List<Notifikasi> _semua = [];
   bool _dimuat = false;
+
+  // ------------------------------------------------ pengumuman dari admin
+  /// Cara mengambil pengumuman dari server (GET /api/notifikasi).
+  /// null = tidak mengambil dari server (dipakai tes, lihat
+  /// test/flutter_test_config.dart).
+  static Future<List<Map<String, dynamic>>> Function()? ambilPengumuman =
+      ambilPengumumanDariApi;
+
+  static Future<List<Map<String, dynamic>>> ambilPengumumanDariApi() async {
+    final json = await ApiClient.ambil('/notifikasi');
+    if (json is! List) {
+      throw ApiException('Format data notifikasi dari server tidak dikenal.');
+    }
+    return json.whereType<Map<String, dynamic>>().toList();
+  }
+
+  /// Baris pengumuman terakhir dari server (TIDAK disimpan di browser,
+  /// supaya pengumuman yang dihapus/diubah admin ikut hilang/berubah).
+  List<Map<String, dynamic>> _pengumuman = const [];
+  DateTime? _waktuPengumuman;
+  Future<void>? _sedangMengambil;
+
+  /// Pesan kalau pengumuman terakhir gagal diambil (null = berhasil).
+  String? galatPengumuman;
+
+  /// id server pengumuman yang sudah dibaca, per akun (disimpan di browser,
+  /// karena tabel notifikasi di server tidak mencatatnya).
+  final Map<int, Set<int>> _dibacaServer = {};
+  bool _dibacaDimuat = false;
+
+  Set<int> _dibacaOleh(int userId) {
+    if (!_dibacaDimuat) {
+      _dibacaDimuat = true;
+      final data = PenyimpananLokal.bacaJson(_kunciDibacaServer);
+      if (data is Map) {
+        for (final e in data.entries) {
+          final id = int.tryParse('${e.key}');
+          if (id != null && e.value is List) {
+            _dibacaServer[id] = {
+              for (final x in e.value as List) (x as num).toInt(),
+            };
+          }
+        }
+      }
+    }
+    return _dibacaServer.putIfAbsent(userId, () => <int>{});
+  }
+
+  void _simpanDibacaServer() => unawaited(
+    PenyimpananLokal.simpanJson(_kunciDibacaServer, {
+      for (final e in _dibacaServer.entries) '${e.key}': e.value.toList(),
+    }),
+  );
+
+  /// Ambil pengumuman dari server. Hasil diingat 30 detik;
+  /// [paksa] = selalu ambil baru (mis. saat halaman Notifikasi dibuka).
+  /// Tidak pernah melempar error: kalau gagal, [galatPengumuman] terisi
+  /// dan notifikasi lokal tetap tampil.
+  Future<void> muatPengumuman({bool paksa = false}) {
+    final ambil = ambilPengumuman;
+    if (ambil == null) return Future.value();
+    final masihBaru =
+        _waktuPengumuman != null &&
+        DateTime.now().difference(_waktuPengumuman!) <
+            const Duration(seconds: 30);
+    if (!paksa && masihBaru) return Future.value();
+    return _sedangMengambil ??= () async {
+      try {
+        // Tabel notifikasi belum mencatat penerima. Pengumuman "Pengguna
+        // tertentu" tidak bisa dipastikan untuk siapa, jadi yang tampil di
+        // aplikasi hanya yang tujuannya "Semua pengguna".
+        _pengumuman = (await ambil())
+            .where((n) => n['tujuan'] == 'Semua pengguna')
+            .toList();
+        _waktuPengumuman = DateTime.now();
+        galatPengumuman = null;
+      } on ApiException catch (e) {
+        galatPengumuman = e.pesan;
+      } catch (_) {
+        galatPengumuman = tr(
+          'Pengumuman gagal dimuat.',
+          'Announcements could not be loaded.',
+        );
+      } finally {
+        _sedangMengambil = null;
+        notifyListeners();
+      }
+    }();
+  }
+
+  List<Notifikasi> _pengumumanUntuk(int userId) {
+    final dibaca = _dibacaOleh(userId);
+    return [
+      for (final n in _pengumuman)
+        Notifikasi.dariApi(
+          n,
+          userId: userId,
+          sudahDibaca: dibaca.contains((n['id'] as num?)?.toInt()),
+        ),
+    ];
+  }
 
   int? get _idPengguna => AuthRepository.instance.penggunaAktif?.id;
 
@@ -79,8 +183,10 @@ class NotifikasiRepository extends ChangeNotifier {
       data: const {},
       kunci: 'sambutan',
     );
-    final hasil = _semua.where((n) => n.userId == id).toList()
-      ..sort((a, b) => b.waktu.compareTo(a.waktu));
+    final hasil = [
+      ..._semua.where((n) => n.userId == id),
+      ..._pengumumanUntuk(id), // pengumuman dari admin (API)
+    ]..sort((a, b) => b.waktu.compareTo(a.waktu));
     return hasil;
   }
 
@@ -150,6 +256,14 @@ class NotifikasiRepository extends ChangeNotifier {
 
   void tandaiDibaca(int id) {
     _muat();
+    // id negatif = pengumuman dari server -> catat di daftar "sudah dibaca".
+    if (id < 0) {
+      final userId = _idPengguna;
+      if (userId == null || !_dibacaOleh(userId).add(-id)) return;
+      _simpanDibacaServer();
+      notifyListeners();
+      return;
+    }
     final i = _semua.indexWhere((n) => n.id == id);
     if (i < 0 || _semua[i].sudahDibaca) return;
     _semua[i] = _semua[i].tandaiDibaca();
@@ -167,8 +281,19 @@ class NotifikasiRepository extends ChangeNotifier {
         berubah = true;
       }
     }
+    if (berubah) _simpan();
+    // Pengumuman dari server ikut ditandai.
+    if (id != null) {
+      final dibaca = _dibacaOleh(id);
+      var berubahServer = false;
+      for (final n in _pengumuman) {
+        final idServer = (n['id'] as num?)?.toInt();
+        if (idServer != null && dibaca.add(idServer)) berubahServer = true;
+      }
+      if (berubahServer) _simpanDibacaServer();
+      berubah = berubah || berubahServer;
+    }
     if (!berubah) return;
-    _simpan();
     notifyListeners();
   }
 
@@ -193,7 +318,13 @@ class NotifikasiRepository extends ChangeNotifier {
   void bersihkan() {
     _semua.clear();
     _dimuat = true;
+    _pengumuman = const [];
+    _waktuPengumuman = null;
+    galatPengumuman = null;
+    _dibacaServer.clear();
+    _dibacaDimuat = true;
     unawaited(PenyimpananLokal.hapus(_kunciSimpan));
+    unawaited(PenyimpananLokal.hapus(_kunciDibacaServer));
   }
 
   /// Lupakan isi memori supaya dibaca ulang dari penyimpanan (tes refresh).
@@ -201,5 +332,7 @@ class NotifikasiRepository extends ChangeNotifier {
   void muatUlang() {
     _semua.clear();
     _dimuat = false;
+    _dibacaServer.clear();
+    _dibacaDimuat = false;
   }
 }

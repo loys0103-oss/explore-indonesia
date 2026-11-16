@@ -25,7 +25,9 @@ Map<String, dynamic> barisDestinasi({
   int harga = 100000,
   double rating = 4.5,
   bool populer = false,
+  int jumlahUlasan = 0,
 }) => {
+  'jumlahUlasan': jumlahUlasan, // dihitung server dari tabel ulasan
   'id': id,
   'nama': nama,
   'provinsi': 'Provinsi $id',
@@ -63,6 +65,7 @@ void main() {
         harga: 1125000,
         rating: 4.8,
         populer: true,
+        jumlahUlasan: 1,
       ),
       barisDestinasi(
         id: 2,
@@ -76,11 +79,30 @@ void main() {
       barisDestinasi(id: 10, nama: 'Pantai Sangihe'),
     ];
     ApiClient.klien = MockClient((permintaan) async {
-      jumlahPermintaan++;
-      expect(permintaan.url.toString(), '${ApiClient.alamatDasar}/destinasi');
       expect(permintaan.headers['Accept'], 'application/json');
+      final jalur = permintaan.url.toString().replaceFirst(
+        ApiClient.alamatDasar,
+        '',
+      );
+      final Object isi;
+      if (jalur == '/destinasi') {
+        jumlahPermintaan++;
+        isi = isiServer;
+      } else if (jalur == '/destinasi/1/pelengkap') {
+        isi = {
+          'ulasan': [
+            {'id': 2, 'nama': 'Sarah Amanda', 'destinasi': 'Kepulauan Raja Ampat', 'rating': 5, 'komentar': 'Jernih!', 'tanggal': '2025-07-22', 'status': 'Tampil'},
+          ],
+          'aktivitas': <Object>[],
+          'kuliner': <Object>[],
+        };
+      } else if (RegExp(r'^/destinasi/\d+/pelengkap$').hasMatch(jalur)) {
+        isi = {'ulasan': <Object>[], 'aktivitas': <Object>[], 'kuliner': <Object>[]};
+      } else {
+        return http.Response('{"message":"Not Found"}', 404);
+      }
       return http.Response.bytes(
-        utf8.encode(jsonEncode(isiServer)),
+        utf8.encode(jsonEncode(isi)),
         200,
         headers: {'content-type': 'application/json'},
       );
@@ -170,14 +192,15 @@ void main() {
     expect(terbaru.single.id, 10);
   });
 
-  test('detail memakai data pelengkap contoh yang NAMANYA cocok', () async {
+  test('detail: ulasan dari API, tiket & galeri dari data contoh yang NAMANYA cocok', () async {
     // "Kepulauan Raja Ampat" (Supabase) = "Raja Ampat" (data contoh).
     final d = (await WisataRepository().ambilDetailLengkap(1))!;
     expect(d.tiket, isNotEmpty);
     expect(d.galeri, isNotEmpty);
-    expect(d.wisata.jumlahUlasan, greaterThan(0));
+    expect(d.wisata.jumlahUlasan, 1); // dihitung server, bukan data contoh
+    expect(d.ulasan.single.namaPengguna, 'Sarah Amanda');
 
-    // Destinasi yang tidak ada di data contoh -> data pelengkap kosong.
+    // Destinasi yang tidak ada di data contoh -> tiket/galeri kosong.
     final sangihe = (await WisataRepository().ambilDetailLengkap(10))!;
     expect(sangihe.tiket, isEmpty);
     expect(sangihe.ulasan, isEmpty);

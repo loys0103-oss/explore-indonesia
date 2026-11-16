@@ -17,6 +17,10 @@ class Aktivitas {
   final String? deskripsiEn;
   final String? durasiEn;
 
+  // ---- Dari tabel aktivitas di admin (null = tidak diketahui) ----
+  final int? harga; // per orang; 0 = gratis
+  final int? kuota; // orang per hari
+
   const Aktivitas({
     required this.id,
     required this.wisataId,
@@ -27,7 +31,27 @@ class Aktivitas {
     this.namaEn,
     this.deskripsiEn,
     this.durasiEn,
+    this.harga,
+    this.kuota,
   });
+
+  /// Membaca satu baris tabel `aktivitas` dari API Laravel kita
+  /// (nama, destinasi, harga, kuota, status, deskripsi).
+  /// Tabel itu belum punya kolom foto & durasi: foto memakai [fotoCadangan]
+  /// (foto destinasinya), durasi dikosongkan.
+  factory Aktivitas.dariApi(
+    Map<String, dynamic> json, {
+    required int wisataId,
+    String fotoCadangan = '',
+  }) => Aktivitas(
+    id: keInt(json['id']),
+    wisataId: wisataId,
+    nama: json['nama'] ?? '',
+    deskripsi: json['deskripsi'] ?? '',
+    foto: fotoCadangan,
+    harga: keInt(json['harga']),
+    kuota: keInt(json['kuota']),
+  );
 
   factory Aktivitas.fromJson(Map<String, dynamic> json) => Aktivitas(
     id: keInt(json['id']),

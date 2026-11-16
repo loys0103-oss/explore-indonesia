@@ -546,6 +546,32 @@ class _KartuAktivitas extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTeks.jakarta(12, tinggiBaris: 1.4),
                 ),
+                // Harga & kuota dari tabel aktivitas di admin (kalau ada).
+                if (aktivitas.harga != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    [
+                      aktivitas.harga == 0
+                          ? tr('Gratis', 'Free')
+                          : tr(
+                              '${Format.harga(aktivitas.harga!)} / orang',
+                              '${Format.harga(aktivitas.harga!)} / person',
+                            ),
+                      if ((aktivitas.kuota ?? 0) > 0)
+                        tr(
+                          'kuota ${aktivitas.kuota}',
+                          'quota ${aktivitas.kuota}',
+                        ),
+                    ].join(' • '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTeks.jakarta(
+                      12,
+                      tebal: FontWeight.w700,
+                      warna: AppColors.primer,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

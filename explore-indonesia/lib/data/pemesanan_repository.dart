@@ -15,6 +15,7 @@ import 'auth_repository.dart';
 import 'data_contoh_detail.dart';
 import 'notifikasi_repository.dart';
 import 'penyimpanan_lokal.dart';
+import 'sumber_metode_pembayaran.dart';
 import '../utils/bahasa.dart';
 
 /// Kesalahan saat membuat pesanan/pembayaran, berisi pesan siap tampil.
@@ -137,14 +138,28 @@ class PemesananRepository extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ metode
+  /// Sumber daftar metode pembayaran:
+  /// aplikasi = API Laravel (tabel pembayaran, hanya yang aktif),
+  /// tes = data contoh (lihat test/flutter_test_config.dart).
+  static SumberMetodePembayaran sumberMetode = SumberMetodeApi();
+
+  // Daftar terakhir yang berhasil diambil, untuk metodeDariKode().
+  List<MetodePembayaran> _metodeTerakhir = const [];
+
+  /// Metode pembayaran yang boleh dipilih (selalu diambil baru dari server,
+  /// supaya saklar di admin langsung berpengaruh).
   Future<List<MetodePembayaran>> ambilMetodePembayaran() async {
-    // TODO: ganti dengan API Laravel
-    await Future.delayed(_jedaJaringan);
-    return List.of(DataContohDetail.metodePembayaran);
+    final daftar = await sumberMetode.ambilSemua();
+    _metodeTerakhir = daftar;
+    return List.of(daftar);
   }
 
+  /// Mencari metode dari kode yang tersimpan di pembayaran.
+  /// Urutan: daftar terakhir dari server, lalu data contoh (supaya pesanan
+  /// lama yang memakai metode yang sekarang tidak ada lagi, mis.
+  /// "Bayar di Lokasi", tetap bisa ditampilkan).
   MetodePembayaran? metodeDariKode(String kode) {
-    for (final m in DataContohDetail.metodePembayaran) {
+    for (final m in [..._metodeTerakhir, ...DataContohDetail.metodePembayaran]) {
       if (m.kode == kode) return m;
     }
     return null;
