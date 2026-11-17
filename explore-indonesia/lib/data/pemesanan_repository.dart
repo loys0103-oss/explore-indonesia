@@ -15,6 +15,7 @@ import 'auth_repository.dart';
 import 'data_contoh_detail.dart';
 import 'notifikasi_repository.dart';
 import 'penyimpanan_lokal.dart';
+import 'pesanan_server_repository.dart';
 import 'sumber_metode_pembayaran.dart';
 import '../utils/bahasa.dart';
 
@@ -171,7 +172,19 @@ class PemesananRepository extends ChangeNotifier {
   /// Harga dihitung ULANG di sini dari data tiket (bukan dari angka di
   /// layar), meniru server yang tidak boleh percaya total dari aplikasi.
   Future<Pemesanan> buatPemesanan(DrafPemesanan draf) async {
-    // TODO: ganti dengan API Laravel
+    // PENGAMAN (Langkah 7): di aplikasi sungguhan pesanan WAJIB dibuat di
+    // server (PesananServerRepository). Alur lokal ini hanya untuk tes lama.
+    // Tanpa pengaman ini, aplikasi yang masih menjalankan kode lama bisa
+    // menampilkan "Menunggu Pembayaran" padahal pesanan tidak sampai ke
+    // server (hanya tersimpan di browser).
+    if (PesananServerRepository.pakaiApi) {
+      throw PemesananException(
+        tr(
+          'Pesanan tidak bisa dibuat: aplikasi memakai alur lama. Muat ulang aplikasi (hot restart), lalu pesan lagi.',
+          'The booking could not be placed: the app is using the old flow. Restart the app, then book again.',
+        ),
+      );
+    }
     await Future.delayed(_jedaJaringan);
     _muat();
     final pengguna = AuthRepository.instance.penggunaAktif;

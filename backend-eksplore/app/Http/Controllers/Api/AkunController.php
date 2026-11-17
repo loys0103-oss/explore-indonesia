@@ -39,7 +39,7 @@ class AkunController extends Controller
      * spasi/tanda hubung (contoh '+62 812-3456-7890'). Sama dengan
      * Validator.telepon di Flutter.
      */
-    private function aturanHp(): array
+    public static function aturanHp(): array
     {
         return ['required', 'string', 'max:30', function (string $kolom, mixed $nilai, \Closure $gagal) {
             $rapi = preg_replace('/[\s\-]/', '', (string) $nilai);
@@ -63,7 +63,7 @@ class AkunController extends Controller
         $data = $request->validate([
             'nama' => ['required', 'string', 'min:3', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:pengguna,email'],
-            'hp' => $this->aturanHp(),
+            'hp' => self::aturanHp(),
             'password' => ['required', 'string', 'min:8', 'max:72'],
         ], self::PESAN);
 
@@ -161,7 +161,7 @@ class AkunController extends Controller
 
         $data = $request->validate([
             'nama' => ['sometimes', 'required', 'string', 'min:3', 'max:255'],
-            'hp' => ['sometimes', ...$this->aturanHp()],
+            'hp' => ['sometimes', ...self::aturanHp()],
         ], self::PESAN);
 
         // Nomor HP hanya diperiksa kalau memang diganti, karena data contoh

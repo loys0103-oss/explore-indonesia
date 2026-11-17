@@ -23,7 +23,17 @@ class MetodePembayaran {
     this.prefiksVa,
     this.namaEn,
     this.keteranganEn,
+    this.idServer,
+    this.biaya = 0,
   });
+
+  /// id baris di tabel `pembayaran` Laravel (null = data contoh lokal).
+  /// Dikirim ke server saat membuat pesanan.
+  final int? idServer;
+
+  /// Biaya admin metode ini (rupiah, kolom `biaya`). Ikut dihitung server
+  /// ke total pesanan.
+  final int biaya;
 
   final String kode; // misal "bca_va"
   final String nama; // "BCA Virtual Account"

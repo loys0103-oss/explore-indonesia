@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../data/auth_repository.dart';
 import '../../data/pemesanan_repository.dart';
+import '../../data/pesanan_server_repository.dart';
 import '../../models/detail_wisata.dart';
 import '../../models/draf_pemesanan.dart';
+import '../../models/pesanan_server.dart';
 import '../../models/tiket.dart';
 import '../../rute.dart';
 import '../../theme/app_colors.dart';
@@ -24,9 +26,16 @@ import '../../widgets/catatan_bahasa_asli.dart';
 /// Halaman Pemesanan Tiket (design/Booking Screen.png).
 ///
 /// Dibuka dari Detail dengan argumen [DetailWisata].
-/// Pengguna memilih tanggal, jumlah tiket per jenis, dan mengisi data
-/// pemesan. Total dihitung otomatis. Tombol "Lanjutkan" memeriksa semua
-/// isian, lalu membuka halaman Konfirmasi (pesanan BELUM dibuat).
+/// Pengguna memilih tanggal, jumlah tiket, dan mengisi data pemesan.
+/// Tombol "Lanjutkan" memeriksa semua isian, lalu membuka halaman
+/// Konfirmasi (pesanan BELUM dibuat).
+///
+/// Ada dua mode (lihat [PesananServerRepository.pakaiApi]):
+/// - SERVER (aplikasi sungguhan, Langkah 7): satu penghitung "Jumlah orang"
+///   dengan harga destinasi dari Supabase. Ini baru PERKIRAAN: total akhir
+///   (promo + biaya admin) dihitung server di halaman Konfirmasi.
+///   Email = email akun (tidak bisa diubah di sini).
+/// - LOKAL (tes lama): jenis tiket Dewasa/Anak dari data contoh.
 class BookingScreen extends StatefulWidget {
   const BookingScreen({super.key});
 
@@ -47,6 +56,23 @@ class _BookingScreenState extends State<BookingScreen> {
   bool _tampilkanError = false; // error tanggal & tiket muncul setelah klik
 
   static const _jumlahHariPilihan = 14;
+
+  /// Mode server (lihat keterangan kelas).
+  final bool _modeServer = PesananServerRepository.pakaiApi;
+
+  /// Mode server: satu "tiket" = 1 orang, harga = harga destinasi.
+  /// Batas 20 orang sama dengan batas di server.
+  Tiket get _tiketServer => Tiket(
+    id: 0,
+    wisataId: _detail!.wisata.id,
+    jenis: tr('Pengunjung', 'Visitor'),
+    keterangan: 'Harga tiket masuk per orang',
+    keteranganEn: 'Entry ticket price per person',
+    harga: _detail!.wisata.hargaMulai,
+    maksPerPesanan: 20,
+  );
+
+  List<Tiket> get _daftarTiket => _modeServer ? [_tiketServer] : _detail!.tiket;
 
   @override
   void initState() {
@@ -82,7 +108,7 @@ class _BookingScreenState extends State<BookingScreen> {
     wisata: _detail!.wisata,
     tanggalKunjungan: _tanggal ?? _hariIni,
     jumlahPerTiket: Map.of(_jumlah),
-    daftarTiket: _detail!.tiket,
+    daftarTiket: _daftarTiket,
     namaPemesan: _nama.text,
     emailPemesan: _email.text,
     teleponPemesan: _telepon.text,
@@ -106,7 +132,9 @@ class _BookingScreenState extends State<BookingScreen> {
   }
 
   String? get _errorTiket => _draf().jumlahTiket < 1
-      ? tr('Pilih minimal 1 tiket', 'Choose at least 1 ticket')
+      ? (_modeServer
+            ? tr('Minimal 1 orang', 'At least 1 person')
+            : tr('Pilih minimal 1 tiket', 'Choose at least 1 ticket'))
       : null;
 
   void _ubahJumlah(Tiket t, int selisih) {
@@ -140,6 +168,22 @@ class _BookingScreenState extends State<BookingScreen> {
       );
       return;
     }
+    if (_modeServer) {
+      final draf = _draf();
+      Navigator.pushNamed(
+        context,
+        Rute.konfirmasi,
+        arguments: DrafPesananServer(
+          wisata: draf.wisata,
+          tanggalKunjungan: draf.tanggalKunjungan,
+          jumlahOrang: draf.jumlahTiket,
+          namaPemesan: draf.namaPemesan,
+          emailPemesan: draf.emailPemesan,
+          teleponPemesan: draf.teleponPemesan,
+        ),
+      );
+      return;
+    }
     Navigator.pushNamed(context, Rute.konfirmasi, arguments: _draf());
   }
 
@@ -164,10 +208,15 @@ class _BookingScreenState extends State<BookingScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Pemesanan', 'Booking'))),
       bottomNavigationBar: BilahBawah(
-        label: tr(
-          'Total Harga (${draf.jumlahTiket} tiket)',
-          'Total Price (${draf.jumlahTiket} tickets)',
-        ),
+        label: _modeServer
+            ? tr(
+                'Perkiraan (${draf.jumlahTiket} orang)',
+                'Estimate (${draf.jumlahTiket} people)',
+              )
+            : tr(
+                'Total Harga (${draf.jumlahTiket} tiket)',
+                'Total Price (${draf.jumlahTiket} tickets)',
+              ),
         nilai: Format.rupiah(draf.total),
         labelTombol: tr('Lanjutkan', 'Continue'),
         onTombol: _lanjutkan,
@@ -188,7 +237,7 @@ class _BookingScreenState extends State<BookingScreen> {
             const CatatanRupiah(jarakBawah: 6),
             CatatanBahasaAsli(
               tampil: tanpaTerjemahan([
-                for (final t in d.tiket) t.keteranganEn,
+                for (final t in _daftarTiket) t.keteranganEn,
               ]),
               jarakBawah: 6,
             ),
@@ -241,10 +290,14 @@ class _BookingScreenState extends State<BookingScreen> {
 
             // ---- Tiket ----
             _Judul(
-              ikon: Icons.confirmation_number_outlined,
-              teks: tr('Pilih Kategori Tiket', 'Choose Ticket Type'),
+              ikon: _modeServer
+                  ? Icons.groups_outlined
+                  : Icons.confirmation_number_outlined,
+              teks: _modeServer
+                  ? tr('Jumlah Orang', 'Number of People')
+                  : tr('Pilih Kategori Tiket', 'Choose Ticket Type'),
             ),
-            for (final t in d.tiket) ...[
+            for (final t in _daftarTiket) ...[
               _BarisTiket(
                 tiket: t,
                 jumlah: _jumlah[t.id] ?? 0,
@@ -284,6 +337,8 @@ class _BookingScreenState extends State<BookingScreen> {
                     keyboardType: TextInputType.emailAddress,
                     validator: Validator.email,
                     textInputAction: TextInputAction.next,
+                    // Mode server: pesanan selalu memakai email akun.
+                    aktif: !_modeServer,
                   ),
                   const SizedBox(height: 14),
                   KolomIsian(
@@ -318,27 +373,49 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                   for (final (t, n) in draf.tiketDipilih)
                     BarisRincian(
-                      label: tr(
-                        '${n}x Tiket ${t.jenis}',
-                        '${n}x ${trNama(t.jenis)} Ticket',
-                      ),
+                      label: _modeServer
+                          ? tr(
+                              '$n orang × ${Format.rupiah(t.harga)}',
+                              '$n people × ${Format.rupiah(t.harga)}',
+                            )
+                          : tr(
+                              '${n}x Tiket ${t.jenis}',
+                              '${n}x ${trNama(t.jenis)} Ticket',
+                            ),
                       nilai: Format.rupiah(t.harga * n),
                     ),
-                  BarisRincian(
-                    label: tr('Biaya layanan', 'Service fee'),
-                    nilai: draf.biayaLayanan == 0
-                        ? tr('Gratis', 'Free')
-                        : Format.rupiah(draf.biayaLayanan),
-                    warnaNilai: draf.biayaLayanan == 0
-                        ? AppColors.sukses
-                        : null,
-                  ),
-                  const Divider(height: 20),
-                  BarisRincian(
-                    label: tr('Total Pembayaran', 'Total Payment'),
-                    nilai: Format.rupiah(draf.total),
-                    tebal: true,
-                  ),
+                  if (_modeServer) ...[
+                    const Divider(height: 20),
+                    BarisRincian(
+                      label: tr('Perkiraan', 'Estimate'),
+                      nilai: Format.rupiah(draf.total),
+                      tebal: true,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr(
+                        'Kode promo, biaya admin metode pembayaran, dan total akhir dihitung server di halaman berikutnya.',
+                        'Promo code, payment method admin fee, and the final total are calculated by the server on the next page.',
+                      ),
+                      style: AppTeks.kecil,
+                    ),
+                  ] else ...[
+                    BarisRincian(
+                      label: tr('Biaya layanan', 'Service fee'),
+                      nilai: draf.biayaLayanan == 0
+                          ? tr('Gratis', 'Free')
+                          : Format.rupiah(draf.biayaLayanan),
+                      warnaNilai: draf.biayaLayanan == 0
+                          ? AppColors.sukses
+                          : null,
+                    ),
+                    const Divider(height: 20),
+                    BarisRincian(
+                      label: tr('Total Pembayaran', 'Total Payment'),
+                      nilai: Format.rupiah(draf.total),
+                      tebal: true,
+                    ),
+                  ],
                 ],
               ),
             ),

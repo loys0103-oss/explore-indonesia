@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
+import '../../data/pesanan_server_repository.dart';
 import '../../data/wisata_repository.dart';
 import '../../models/aktivitas.dart';
 import '../../models/detail_wisata.dart';
@@ -89,6 +90,23 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
     }
   }
 
+  /// "Pesan Tiket". Mode server butuh login (pesanan disimpan per akun).
+  void _pesan(DetailWisata d) {
+    if (PesananServerRepository.pakaiApi && !AuthRepository.instance.sudahMasuk) {
+      tampilkanPesan(
+        context,
+        tr(
+          'Masuk ke akunmu dulu untuk memesan tiket.',
+          'Please log in first to book tickets.',
+        ),
+        gagal: true,
+      );
+      Navigator.pushNamed(context, Rute.login);
+      return;
+    }
+    Navigator.pushNamed(context, Rute.booking, arguments: d);
+  }
+
   /// "Bagikan": menyalin ringkasan destinasi ke clipboard, supaya bisa
   /// ditempel di aplikasi chat mana pun (tanpa paket tambahan).
   void _bagikan(DetailWisata d) {
@@ -157,6 +175,11 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
     final w = d.wisata;
     final favorit = FavoritRepository.instance;
     const tepi = AppUkuran.tepiHalaman;
+    // Mode server (Langkah 7): harga = harga destinasi di Supabase, dan
+    // semua destinasi Aktif bisa dipesan (tidak butuh data tiket contoh).
+    final modeServer = PesananServerRepository.pakaiApi;
+    final hargaTiket = modeServer ? w.hargaMulai : d.hargaDewasa;
+    final bisaDipesan = modeServer ? w.hargaMulai > 0 : d.tiket.isNotEmpty;
 
     Widget tombolBulat(IconData ikon, String tip, VoidCallback onTap) =>
         Padding(
@@ -172,14 +195,14 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
     return Scaffold(
       // ---- Bilah "Pesan Tiket" yang selalu terlihat ----
       bottomNavigationBar: BilahBawah(
-        label: tr('Tiket dewasa', 'Adult ticket'),
-        nilai: Format.harga(d.hargaDewasa),
+        label: modeServer
+            ? tr('Harga tiket', 'Ticket price')
+            : tr('Tiket dewasa', 'Adult ticket'),
+        nilai: Format.harga(hargaTiket),
         keterangan: tr('/orang', '/person'),
         labelTombol: tr('Pesan Tiket', 'Book Ticket'),
         ikonTombol: Icons.confirmation_number_outlined,
-        onTombol: d.tiket.isEmpty
-            ? null
-            : () => Navigator.pushNamed(context, Rute.booking, arguments: d),
+        onTombol: !bisaDipesan ? null : () => _pesan(d),
       ),
       body: CustomScrollView(
         slivers: [
@@ -281,10 +304,15 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
                       child: _KotakInfo(
                         ikon: Icons.confirmation_number_outlined,
                         judul: tr('Tiket', 'Ticket'),
-                        keterangan: tr(
-                          'Dewasa ${Format.harga(d.hargaDewasa)}',
-                          'Adult ${Format.harga(d.hargaDewasa)}',
-                        ),
+                        keterangan: modeServer
+                            ? tr(
+                                '${Format.harga(hargaTiket)} / orang',
+                                '${Format.harga(hargaTiket)} / person',
+                              )
+                            : tr(
+                                'Dewasa ${Format.harga(d.hargaDewasa)}',
+                                'Adult ${Format.harga(d.hargaDewasa)}',
+                              ),
                       ),
                     ),
                   ],

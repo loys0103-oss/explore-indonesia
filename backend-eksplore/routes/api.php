@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PembayaranController;
 use App\Http\Controllers\Api\PemesananController;
 use App\Http\Controllers\Api\PenggunaController;
+use App\Http\Controllers\Api\PesananSayaController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\TipsController;
 use App\Http\Controllers\Api\UlasanController;
@@ -35,6 +36,10 @@ Route::prefix('akun')->group(function () {
         Route::post('favorit', [FavoritController::class, 'store']);
         Route::delete('favorit/{destinasiId}', [FavoritController::class, 'destroy'])
             ->whereNumber('destinasiId');
+
+        // Pemesanan milik pengguna yang login (Langkah 7).
+        Route::post('pemesanan/hitung', [PesananSayaController::class, 'hitung']);
+        Route::post('pemesanan', [PesananSayaController::class, 'store']);
     });
 });
 

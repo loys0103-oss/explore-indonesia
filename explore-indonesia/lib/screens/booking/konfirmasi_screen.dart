@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/pemesanan_repository.dart';
 import '../../models/draf_pemesanan.dart';
+import '../../models/pesanan_server.dart';
 import '../../rute.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_teks.dart';
@@ -12,6 +13,7 @@ import '../../widgets/catatan_rupiah.dart';
 import '../../widgets/gambar_wisata.dart';
 import '../../widgets/kartu_putih.dart';
 import '../../widgets/pesan_singkat.dart';
+import 'konfirmasi_server.dart';
 import 'widgets/langkah_proses.dart';
 import '../../utils/bahasa.dart';
 
@@ -57,6 +59,8 @@ class _KonfirmasiScreenState extends State<KonfirmasiScreen> {
   @override
   Widget build(BuildContext context) {
     final draf = ModalRoute.of(context)?.settings.arguments;
+    // Mode server (Langkah 7): metode, promo, dan total dari server.
+    if (draf is DrafPesananServer) return KonfirmasiServer(draf: draf);
     if (draf is! DrafPemesanan) {
       return Scaffold(
         appBar: AppBar(),

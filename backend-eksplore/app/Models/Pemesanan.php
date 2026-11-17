@@ -13,19 +13,25 @@ class Pemesanan extends Model
     public $timestamps = false;
 
     // Kolom yang boleh diisi dari form admin / aplikasi.
+    // (Admin hanya bisa mengubah kolom yang ada di PemesananController::aturan.)
     protected $fillable = [
         'kode', 'nama', 'email', 'hp', 'destinasi', 'tglPesan', 'tglKunjung',
         'jumlah', 'total', 'metode', 'status',
+        // Langkah 7: pesanan dari aplikasi Flutter
+        'pengguna_id', 'tanggalKunjungan', 'hargaSatuan', 'kodePromo', 'diskon', 'biayaAdmin',
     ];
 
-    // Supaya JSON yang dikirim bentuknya sama dengan DATA_AWAL:
-    // angka tetap angka, tglPesan berbentuk '2025-07-02'.
     protected function casts(): array
     {
         return [
             'jumlah' => 'integer',
             'total' => 'integer',
             'tglPesan' => 'date:Y-m-d',
+            'pengguna_id' => 'integer',
+            'tanggalKunjungan' => 'date:Y-m-d',
+            'hargaSatuan' => 'integer',
+            'diskon' => 'integer',
+            'biayaAdmin' => 'integer',
         ];
     }
 }

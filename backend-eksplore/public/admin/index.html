@@ -858,7 +858,7 @@ function detailPesanan(id){
       <div><div class="tebal" style="font-size:16px">${aman(p.destinasi)}</div><div class="kecil">${aman(p.kode)}</div></div>${pil(p.status)}
     </div>
     <h4 style="margin:14px 0 4px">Detail Pemesanan</h4>
-    ${baris('Kode Booking',aman(p.kode))}${baris('Tanggal Booking',tanggal(p.tglPesan))}${baris('Tanggal Kunjungan',aman(p.tglKunjung))}${baris('Jumlah Pengunjung',p.jumlah+' Orang')}${baris('Metode Pembayaran',aman(p.metode))}
+    ${baris('Kode Booking',aman(p.kode))}${baris('Tanggal Booking',tanggal(p.tglPesan))}${baris('Tanggal Kunjungan',aman(p.tglKunjung))}${baris('Jumlah Pengunjung',p.jumlah+' Orang')}${baris('Metode Pembayaran',aman(p.metode))}${p.hargaSatuan?baris('Harga per Orang',rupiah(p.hargaSatuan)):''}${p.kodePromo?baris('Kode Promo',aman(p.kodePromo)+' (−'+rupiah(p.diskon)+')'):''}${p.biayaAdmin?baris('Biaya Admin',rupiah(p.biayaAdmin)):''}
     <h4 style="margin:18px 0 4px">Informasi Wisatawan</h4>
     ${baris('Nama',aman(p.nama))}${baris('Email',aman(p.email))}${baris('No. WhatsApp',aman(p.hp))}
     <div class="baris-detail" style="border:none;font-size:16px;margin-top:6px"><span>Total Harga</span><span style="color:var(--primer)">${rupiah(p.total)}</span></div>

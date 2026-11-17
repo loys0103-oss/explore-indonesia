@@ -77,6 +77,8 @@ MetodePembayaran? metodeDariApi(Map<String, dynamic> json) {
         : null,
     namaEn: cocok?.namaEn,
     keteranganEn: cocok?.keteranganEn,
+    idServer: id is num ? id.toInt() : null,
+    biaya: (json['biaya'] as num?)?.toInt() ?? 0,
   );
 }
 
