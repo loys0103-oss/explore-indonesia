@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/notifikasi_repository.dart';
+import '../../data/pesanan_server_repository.dart';
 import '../../data/preferensi_repository.dart';
 import '../../models/filter_wisata.dart';
 import '../../models/wisata.dart';
@@ -15,6 +16,7 @@ import '../../widgets/pesan_singkat.dart';
 import '../beranda/beranda_screen.dart';
 import '../favorit/favorit_screen.dart';
 import '../jelajah/jelajah_screen.dart';
+import '../pesanan/pesanan_saya_server.dart';
 import '../pesanan/pesanan_screen.dart';
 import '../profil/profil_screen.dart';
 
@@ -220,9 +222,15 @@ class _UtamaScreenState extends State<UtamaScreen> {
                       onBukaWisata: _bukaWisata,
                       onFavorit: _ubahFavorit,
                     ),
-                    PesananScreen(
-                      onBukaJelajah: () => _bukaJelajah(const FilterWisata()),
-                    ),
+                    // Mode server (Langkah 7B): pesanan dari API Laravel.
+                    if (PesananServerRepository.pakaiApi)
+                      PesananSayaServer(
+                        onBukaJelajah: () => _bukaJelajah(const FilterWisata()),
+                      )
+                    else
+                      PesananScreen(
+                        onBukaJelajah: () => _bukaJelajah(const FilterWisata()),
+                      ),
                     FavoritScreen(
                       onBukaJelajah: () => _bukaJelajah(const FilterWisata()),
                       onBukaWisata: _bukaWisata,

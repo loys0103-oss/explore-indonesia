@@ -4,6 +4,7 @@ import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/notifikasi_repository.dart';
 import '../../data/pemesanan_repository.dart';
+import '../../data/pesanan_server_repository.dart';
 import '../../data/preferensi_repository.dart';
 import '../../models/status.dart';
 import '../../rute.dart';
@@ -53,19 +54,33 @@ class ProfilScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = AuthRepository.instance;
     final pesanan = PemesananRepository.instance;
+    final server = PesananServerRepository.instance;
     final favorit = FavoritRepository.instance;
     final notif = NotifikasiRepository.instance;
     final pref = PreferensiRepository.instance;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([auth, pesanan, favorit, notif, pref]),
+      listenable: Listenable.merge([
+        auth,
+        pesanan,
+        server,
+        favorit,
+        notif,
+        pref,
+      ]),
       builder: (context, _) {
         final p = auth.penggunaAktif;
-        final aktif = pesanan.pesananAktif().length;
-        final dikunjungi = {
-          for (final x in pesanan.pesananSaya())
-            if (x.status == StatusPemesanan.selesai) x.wisataId,
-        }.length;
+        // Mode server (Langkah 7B): angka dari pesanan di API Laravel.
+        final modeServer = PesananServerRepository.pakaiApi;
+        final aktif = modeServer
+            ? server.jumlahAktif
+            : pesanan.pesananAktif().length;
+        final dikunjungi = modeServer
+            ? server.jumlahDestinasiSelesai
+            : {
+                for (final x in pesanan.pesananSaya())
+                  if (x.status == StatusPemesanan.selesai) x.wisataId,
+              }.length;
         final jumlahFavorit = favorit.jumlah;
         final belumDibaca = notif.jumlahBelumDibaca;
 

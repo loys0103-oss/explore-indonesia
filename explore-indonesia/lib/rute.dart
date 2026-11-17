@@ -6,6 +6,7 @@ import 'screens/bantuan/pusat_bantuan_screen.dart';
 import 'screens/notifikasi/notifikasi_screen.dart';
 import 'screens/pengaturan/bahasa_mata_uang_screen.dart';
 import 'screens/pesanan/detail_pesanan_screen.dart';
+import 'screens/pesanan/detail_pesanan_server_screen.dart';
 import 'screens/pesanan/pesanan_dibuat_screen.dart';
 import 'screens/profil/edit_profil_screen.dart';
 import 'screens/profil/pengaturan_akun_screen.dart';
@@ -73,6 +74,9 @@ class Rute {
 
   /// Pesanan baru dari server (Langkah 7). arguments: PesananServer
   static const pesananDibuat = '/pesanan/dibuat';
+
+  /// Detail pesanan dari server (Langkah 7B). arguments: PesananServer
+  static const detailPesananServer = '/pesanan/server';
   static const editProfil = '/profil/edit';
   static const pengaturanAkun = '/profil/akun';
   static const notifikasi = '/notifikasi';
@@ -89,6 +93,7 @@ class Rute {
     eTiket: (_) => const ETiketScreen(),
     detailPesanan: (_) => const DetailPesananScreen(),
     pesananDibuat: (_) => const PesananDibuatScreen(),
+    detailPesananServer: (_) => const DetailPesananServerScreen(),
     editProfil: (_) => const EditProfilScreen(),
     pengaturanAkun: (_) => const PengaturanAkunScreen(),
     notifikasi: (_) => const NotifikasiScreen(),

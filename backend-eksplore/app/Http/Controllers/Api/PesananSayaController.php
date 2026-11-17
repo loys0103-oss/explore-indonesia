@@ -148,7 +148,79 @@ class PesananSayaController extends Controller
         return response()->json($this->bentukPesanan($pesanan->fresh(), $destinasi), 201);
     }
 
+    /**
+     * GET /api/akun/pemesanan
+     * Semua pesanan milik pengguna yang login, terbaru dulu.
+     * (Pesanan Saya / riwayat di aplikasi.)
+     */
+    public function index(Request $request)
+    {
+        $daftar = $this->milik($request)
+            ->orderByDesc('tglPesan')
+            ->orderByDesc('id')
+            ->get();
+        // id destinasi diambil sekaligus (bukan satu per satu per pesanan).
+        $idPerNama = Destinasi::whereIn('nama', $daftar->pluck('destinasi')->unique())->pluck('id', 'nama');
+
+        return $daftar->map(fn (Pemesanan $p) => [
+            ...$p->toArray(),
+            'destinasi_id' => $idPerNama[$p->destinasi] ?? null,
+            'subtotal' => (int) $p->hargaSatuan * $p->jumlah,
+        ]);
+    }
+
+    /**
+     * GET /api/akun/pemesanan/{id}
+     * Satu pesanan. Pesanan milik orang lain dijawab 404 (seolah tidak ada).
+     */
+    public function show(Request $request, int $id)
+    {
+        return response()->json($this->bentukPesanan($this->milik($request)->findOrFail($id)));
+    }
+
+    /**
+     * POST /api/akun/pemesanan/{id}/bayar
+     * Tombol "Saya sudah bayar": status "Menunggu Pembayaran" menjadi
+     * "Menunggu Konfirmasi". Setelah itu admin yang menekan Konfirmasi
+     * (status jadi "Dikonfirmasi") atau Tolak (jadi "Dibatalkan").
+     */
+    public function bayar(Request $request, int $id)
+    {
+        $pesanan = DB::transaction(function () use ($request, $id) {
+            // Dikunci supaya dua klik bersamaan tidak sama-sama diproses.
+            $p = $this->milik($request)->lockForUpdate()->findOrFail($id);
+            if ($p->status !== 'Menunggu Pembayaran') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan ini berstatus "'.$p->status.'", jadi tidak bisa ditandai sudah dibayar.',
+                ]);
+            }
+            $p->update(['status' => 'Menunggu Konfirmasi']);
+
+            return $p;
+        });
+
+        return response()->json($this->bentukPesanan($pesanan->fresh()));
+    }
+
     // ------------------------------------------------------------ bantuan
+
+    /**
+     * Pesanan milik pengguna yang login: pengguna_id-nya cocok, ATAU pesanan
+     * lama (dari seeder/admin, pengguna_id kosong) yang emailnya sama dengan
+     * email akun.
+     */
+    private function milik(Request $request)
+    {
+        $pengguna = $request->user();
+
+        return Pemesanan::query()->where(function ($q) use ($pengguna) {
+            $q->where('pengguna_id', $pengguna->id)
+                ->orWhere(function ($q) use ($pengguna) {
+                    $q->whereNull('pengguna_id')
+                        ->whereRaw('lower(email) = ?', [mb_strtolower($pengguna->email)]);
+                });
+        });
+    }
 
     private function aturanDasar(): array
     {

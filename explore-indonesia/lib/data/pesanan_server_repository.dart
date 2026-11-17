@@ -19,11 +19,148 @@ import 'pemesanan_repository.dart' show PemesananException;
 /// [pakaiApi] = false dipakai tes otomatis lama (alur pemesanan lokal di
 /// PemesananRepository, lihat test/flutter_test_config.dart).
 class PesananServerRepository extends ChangeNotifier {
-  PesananServerRepository._();
+  PesananServerRepository._() {
+    // Ganti akun / keluar -> lupakan pesanan akun sebelumnya.
+    AuthRepository.instance.addListener(_akunBerubah);
+  }
   static final PesananServerRepository instance = PesananServerRepository._();
 
   /// true = Booking/Konfirmasi memakai server (aplikasi sungguhan).
   static bool pakaiApi = true;
+
+  // ===================================================== Pesanan Saya (B)
+  //   GET  /akun/pemesanan            -> semua pesanan milik saya
+  //   GET  /akun/pemesanan/{id}       -> satu pesanan
+  //   POST /akun/pemesanan/{id}/bayar -> "Saya sudah bayar"
+
+  /// Status yang tampil di tab Aktif. Selain ini masuk tab Riwayat.
+  static const statusAktif = {
+    'Menunggu Pembayaran',
+    'Menunggu Konfirmasi',
+    'Dikonfirmasi',
+  };
+
+  List<PesananServer>? _daftar; // null = belum diambil
+  int? _pemilik;
+  Future<List<PesananServer>>? _sedangMuat;
+
+  /// Pesanan terakhir yang diambil dari server (null = belum pernah).
+  List<PesananServer>? get daftar => _daftar;
+
+  void _akunBerubah() {
+    final id = AuthRepository.instance.penggunaAktif?.id;
+    if (id == _pemilik) return;
+    _pemilik = id;
+    _daftar = null;
+  }
+
+  /// Ambil semua pesanan milik pengguna yang login (terbaru dulu).
+  /// Melempar [PemesananException] kalau gagal.
+  Future<List<PesananServer>> muatSemua() {
+    _akunBerubah();
+    return _sedangMuat ??= () async {
+      final pemilik = _pemilik;
+      try {
+        _pastikanMasuk();
+        final dynamic json;
+        try {
+          json = await ApiClient.ambil('/akun/pemesanan');
+        } on ApiException catch (e) {
+          return await _gagal(e);
+        }
+        if (json is! List) {
+          throw PemesananException(
+            tr(
+              'Jawaban server tidak bisa dibaca.',
+              'The server response could not be read.',
+            ),
+          );
+        }
+        final hasil = [for (final baris in json) ?_pesananDariJawaban(baris)];
+        if (_pemilik == pemilik) {
+          _daftar = hasil;
+          notifyListeners();
+        }
+        return hasil;
+      } finally {
+        _sedangMuat = null;
+      }
+    }();
+  }
+
+  /// Ambil satu pesanan terbaru dari server (mis. untuk melihat apakah
+  /// admin sudah mengonfirmasi).
+  Future<PesananServer> ambil(int id) async {
+    _pastikanMasuk();
+    final dynamic json;
+    try {
+      json = await ApiClient.ambil('/akun/pemesanan/$id');
+    } on ApiException catch (e) {
+      return _gagal(e);
+    }
+    return _simpanSatu(json);
+  }
+
+  /// Tombol "Saya sudah bayar": status menjadi "Menunggu Konfirmasi".
+  Future<PesananServer> sudahBayar(int id) async {
+    _pastikanMasuk();
+    final dynamic json;
+    try {
+      json = await ApiClient.kirim('/akun/pemesanan/$id/bayar');
+    } on ApiException catch (e) {
+      return _gagal(e);
+    }
+    return _simpanSatu(json);
+  }
+
+  PesananServer _simpanSatu(dynamic json) {
+    final p = _pesananDariJawaban(json);
+    if (p == null) {
+      throw PemesananException(
+        tr(
+          'Jawaban server tidak bisa dibaca.',
+          'The server response could not be read.',
+        ),
+      );
+    }
+    final d = _daftar;
+    if (d != null) {
+      final i = d.indexWhere((x) => x.id == p.id);
+      _daftar = i < 0 ? [p, ...d] : ([...d]..[i] = p);
+    }
+    notifyListeners();
+    return p;
+  }
+
+  /// Ambil daftar di belakang layar kalau belum pernah (untuk angka Profil).
+  void _muatKalauBelum() {
+    _akunBerubah();
+    if (_daftar == null && _sedangMuat == null && _pemilik != null) {
+      muatSemua().ignore();
+    }
+  }
+
+  /// Jumlah pesanan di tab Aktif (angka di Profil).
+  int get jumlahAktif {
+    _muatKalauBelum();
+    return _daftar?.where((p) => statusAktif.contains(p.status)).length ?? 0;
+  }
+
+  /// Banyaknya destinasi berbeda yang pesanannya sudah Selesai.
+  int get jumlahDestinasiSelesai {
+    _muatKalauBelum();
+    return {
+      for (final p in _daftar ?? const <PesananServer>[])
+        if (p.status == 'Selesai') p.destinasi,
+    }.length;
+  }
+
+  /// Lupakan isi memori (khusus tes).
+  @visibleForTesting
+  void bersihkan() {
+    _daftar = null;
+    _pemilik = null;
+  }
 
   Map<String, dynamic> _isiDasar({
     required int destinasiId,
@@ -140,6 +277,9 @@ class PesananServerRepository extends ChangeNotifier {
         ),
       );
     }
+    // Langsung masuk ke daftar Pesanan Saya (paling atas).
+    final d = _daftar;
+    if (d != null) _daftar = [pesanan, ...d];
     notifyListeners();
     return pesanan;
   }

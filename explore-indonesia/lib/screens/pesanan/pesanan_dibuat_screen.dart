@@ -9,7 +9,8 @@ import '../../utils/bahasa.dart';
 import '../../utils/format.dart';
 import '../../utils/salin.dart';
 import '../../widgets/kartu_putih.dart';
-import '../../widgets/lencana.dart';
+import 'widgets/rincian_pesanan_server.dart';
+import 'widgets/status_server.dart';
 
 /// Halaman "Pesanan berhasil dibuat" (Langkah 7 Bagian A).
 ///
@@ -94,65 +95,25 @@ class PesananDibuatScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                Lencana(teks: p.status),
+                LencanaStatusServer(p.status),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          KartuPutih(
-            judul: tr('Detail Pesanan', 'Booking Details'),
-            ikonJudul: Icons.receipt_long_outlined,
-            child: Column(
-              children: [
-                BarisRincian(
-                  label: tr('Destinasi', 'Destination'),
-                  nilai: p.destinasi,
-                ),
-                BarisRincian(
-                  label: tr('Tanggal kunjungan', 'Visit date'),
-                  nilai: p.tanggalKunjungan == null
-                      ? p.tglKunjung
-                      : Format.tanggal(p.tanggalKunjungan!),
-                ),
-                BarisRincian(
-                  label: tr('Jumlah', 'People'),
-                  nilai: tr('${p.jumlah} orang', '${p.jumlah} people'),
-                ),
-                BarisRincian(label: tr('Pemesan', 'Booker'), nilai: p.nama),
-                BarisRincian(label: tr('Metode', 'Method'), nilai: p.metode),
-                const Divider(height: 20),
-                BarisRincian(
-                  label: tr(
-                    '${p.jumlah} × ${Format.rupiah(p.hargaSatuan)}',
-                    '${p.jumlah} × ${Format.rupiah(p.hargaSatuan)}',
-                  ),
-                  nilai: Format.rupiah(p.subtotal),
-                ),
-                if (p.kodePromo != null)
-                  BarisRincian(
-                    label: tr(
-                      'Diskon ${p.kodePromo}',
-                      '${p.kodePromo} discount',
-                    ),
-                    nilai: '−${Format.rupiah(p.diskon)}',
-                    warnaNilai: AppColors.sukses,
-                  ),
-                BarisRincian(
-                  label: tr('Biaya admin', 'Admin fee'),
-                  nilai: p.biayaAdmin == 0
-                      ? tr('Gratis', 'Free')
-                      : Format.rupiah(p.biayaAdmin),
-                ),
-                BarisRincian(
-                  label: tr('Total', 'Total'),
-                  nilai: Format.rupiah(p.total),
-                  tebal: true,
-                ),
-              ],
-            ),
-          ),
+          RincianPesananServer(pesanan: p),
           const SizedBox(height: 20),
-          FilledButton(
+          // Ke Detail Pesanan: di sana ada tombol "Saya sudah bayar".
+          FilledButton.icon(
+            onPressed: () => Navigator.pushReplacementNamed(
+              context,
+              Rute.detailPesananServer,
+              arguments: p,
+            ),
+            icon: const Icon(Icons.payments_outlined),
+            label: Text(tr('Lihat Pesanan & Bayar', 'View Booking & Pay')),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
             onPressed: () => Navigator.pushNamedAndRemoveUntil(
               context,
               Rute.beranda,

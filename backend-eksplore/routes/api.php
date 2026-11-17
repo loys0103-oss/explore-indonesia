@@ -40,6 +40,9 @@ Route::prefix('akun')->group(function () {
         // Pemesanan milik pengguna yang login (Langkah 7).
         Route::post('pemesanan/hitung', [PesananSayaController::class, 'hitung']);
         Route::post('pemesanan', [PesananSayaController::class, 'store']);
+        Route::get('pemesanan', [PesananSayaController::class, 'index']);
+        Route::get('pemesanan/{id}', [PesananSayaController::class, 'show'])->whereNumber('id');
+        Route::post('pemesanan/{id}/bayar', [PesananSayaController::class, 'bayar'])->whereNumber('id');
     });
 });
 
