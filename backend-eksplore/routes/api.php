@@ -43,6 +43,8 @@ Route::prefix('akun')->group(function () {
         Route::get('pemesanan', [PesananSayaController::class, 'index']);
         Route::get('pemesanan/{id}', [PesananSayaController::class, 'show'])->whereNumber('id');
         Route::post('pemesanan/{id}/bayar', [PesananSayaController::class, 'bayar'])->whereNumber('id');
+        Route::get('pemesanan/{id}/etiket', [PesananSayaController::class, 'etiket'])->whereNumber('id');
+        Route::post('pemesanan/{id}/ulasan', [PesananSayaController::class, 'ulas'])->whereNumber('id');
     });
 });
 

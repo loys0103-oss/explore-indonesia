@@ -15,6 +15,8 @@ class Ulasan extends Model
     // Kolom yang boleh diisi dari form admin / aplikasi.
     protected $fillable = [
         'nama', 'destinasi', 'rating', 'komentar', 'tanggal', 'status',
+        // Langkah 7C: ulasan dari aplikasi (penulis & pesanan yang diulas)
+        'pengguna_id', 'pemesanan_id',
     ];
 
     // Supaya JSON yang dikirim bentuknya sama dengan DATA_AWAL.
@@ -22,6 +24,8 @@ class Ulasan extends Model
     {
         return [
             'rating' => 'integer',
+            'pengguna_id' => 'integer',
+            'pemesanan_id' => 'integer',
             'tanggal' => 'date:Y-m-d',
         ];
     }

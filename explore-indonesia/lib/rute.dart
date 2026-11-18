@@ -14,6 +14,7 @@ import 'screens/booking/booking_screen.dart';
 import 'screens/booking/konfirmasi_screen.dart';
 import 'screens/detail/detail_wisata_screen.dart';
 import 'screens/etiket/e_tiket_screen.dart';
+import 'screens/etiket/e_tiket_server_screen.dart';
 import 'screens/pembayaran/metode_pembayaran_screen.dart';
 import 'screens/pembayaran/status_pembayaran_screen.dart';
 import 'screens/galeri_komponen_screen.dart';
@@ -77,6 +78,9 @@ class Rute {
 
   /// Detail pesanan dari server (Langkah 7B). arguments: PesananServer
   static const detailPesananServer = '/pesanan/server';
+
+  /// E-tiket dari server (Langkah 7C). arguments: PesananServer
+  static const eTiketServer = '/e-tiket/server';
   static const editProfil = '/profil/edit';
   static const pengaturanAkun = '/profil/akun';
   static const notifikasi = '/notifikasi';
@@ -94,6 +98,7 @@ class Rute {
     detailPesanan: (_) => const DetailPesananScreen(),
     pesananDibuat: (_) => const PesananDibuatScreen(),
     detailPesananServer: (_) => const DetailPesananServerScreen(),
+    eTiketServer: (_) => const ETiketServerScreen(),
     editProfil: (_) => const EditProfilScreen(),
     pengaturanAkun: (_) => const PengaturanAkunScreen(),
     notifikasi: (_) => const NotifikasiScreen(),

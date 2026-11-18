@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/pemesanan_repository.dart';
 import '../../data/pesanan_server_repository.dart';
 import '../../models/pesanan_server.dart';
+import '../../rute.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_teks.dart';
 import '../../theme/app_ukuran.dart';
@@ -13,6 +14,7 @@ import '../../utils/format.dart';
 import '../../utils/salin.dart';
 import '../../widgets/kartu_putih.dart';
 import '../../widgets/pesan_singkat.dart';
+import 'widgets/form_ulasan_server.dart';
 import 'widgets/rincian_pesanan_server.dart';
 import 'widgets/status_server.dart';
 
@@ -189,29 +191,7 @@ class _DetailPesananServerScreenState extends State<DetailPesananServerScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: p.status == 'Menunggu Pembayaran'
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppUkuran.tepiHalaman,
-                  8,
-                  AppUkuran.tepiHalaman,
-                  12,
-                ),
-                child: FilledButton.icon(
-                  onPressed: _membayar ? null : _sudahBayar,
-                  icon: _membayar
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_circle_outline),
-                  label: Text(tr('Saya sudah bayar', 'I have paid')),
-                ),
-              ),
-            )
-          : null,
+      bottomNavigationBar: _tombolBawah(p),
       body: RefreshIndicator(
         onRefresh: _segarkan,
         child: ListView(
@@ -271,9 +251,68 @@ class _DetailPesananServerScreenState extends State<DetailPesananServerScreen> {
               ),
             ),
             const SizedBox(height: 14),
+            if (p.status == 'Selesai') ...[
+              _KartuUlasan(pesanan: p, onTulis: _tulisUlasan),
+              const SizedBox(height: 14),
+            ],
             RincianPesananServer(pesanan: p),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Tombol di bawah layar, sesuai status:
+  /// Menunggu Pembayaran -> "Saya sudah bayar";
+  /// Dikonfirmasi / Selesai -> "Lihat E-Tiket".
+  Widget? _tombolBawah(PesananServer p) {
+    final Widget tombol;
+    if (p.status == 'Menunggu Pembayaran') {
+      tombol = FilledButton.icon(
+        onPressed: _membayar ? null : _sudahBayar,
+        icon: _membayar
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.check_circle_outline),
+        label: Text(tr('Saya sudah bayar', 'I have paid')),
+      );
+    } else if (p.punyaETiket) {
+      tombol = FilledButton.icon(
+        onPressed: () =>
+            Navigator.pushNamed(context, Rute.eTiketServer, arguments: p),
+        icon: const Icon(Icons.qr_code_2),
+        label: Text(tr('Lihat E-Tiket', 'View E-Ticket')),
+      );
+    } else {
+      return null;
+    }
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppUkuran.tepiHalaman,
+          8,
+          AppUkuran.tepiHalaman,
+          12,
+        ),
+        child: tombol,
+      ),
+    );
+  }
+
+  Future<void> _tulisUlasan() async {
+    final p = _p;
+    if (p == null) return;
+    final baru = await bukaFormUlasan(context, p);
+    if (baru == null || !mounted) return;
+    setState(() => _p = baru);
+    tampilkanPesan(
+      context,
+      tr(
+        'Terima kasih! Ulasanmu akan tampil setelah ditinjau admin.',
+        'Thank you! Your review will appear after the admin checks it.',
       ),
     );
   }
@@ -288,8 +327,8 @@ class _DetailPesananServerScreenState extends State<DetailPesananServerScreen> {
       'The admin is checking your payment. This page checks the status automatically.',
     ),
     'Dikonfirmasi' => tr(
-      'Pembayaran sudah dikonfirmasi admin. Pesananmu siap untuk hari kunjungan.',
-      'Payment confirmed by the admin. Your booking is ready for the visit day.',
+      'Pembayaran sudah dikonfirmasi admin. E-tiketmu sudah terbit: tunjukkan kode booking di pintu masuk.',
+      'Payment confirmed by the admin. Your e-ticket is ready: show the booking code at the entrance.',
     ),
     'Selesai' => tr(
       'Kunjungan selesai. Terima kasih sudah berwisata bersama Explore Indonesia!',
@@ -305,6 +344,91 @@ class _DetailPesananServerScreenState extends State<DetailPesananServerScreen> {
     ),
     _ => '',
   };
+}
+
+/// Bagian ulasan untuk pesanan Selesai: tombol "Tulis Ulasan", atau
+/// ulasan yang sudah dikirim beserta statusnya.
+class _KartuUlasan extends StatelessWidget {
+  const _KartuUlasan({required this.pesanan, required this.onTulis});
+  final PesananServer pesanan;
+  final VoidCallback onTulis;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = pesanan.ulasan;
+    if (u == null) {
+      return KartuPutih(
+        judul: tr('Bagaimana kunjunganmu?', 'How was your visit?'),
+        ikonJudul: Icons.rate_review_outlined,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(
+                'Bagikan pengalamanmu di ${pesanan.destinasi} untuk membantu wisatawan lain.',
+                'Share your experience at ${pesanan.destinasi} to help other travellers.',
+              ),
+              style: AppTeks.jakarta(13.5, warna: AppColors.teks),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onTulis,
+              icon: const Icon(Icons.star_outline_rounded),
+              label: Text(tr('Tulis Ulasan', 'Write a Review')),
+            ),
+          ],
+        ),
+      );
+    }
+    return KartuPutih(
+      judul: tr('Ulasanmu', 'Your Review'),
+      ikonJudul: Icons.rate_review_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (var i = 1; i <= 5; i++)
+                Icon(
+                  i <= u.rating
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  size: 20,
+                  color: AppColors.bintang,
+                ),
+              const SizedBox(width: 8),
+              // Expanded: tanggal panjang tidak keluar dari kartu di HP sempit.
+              Expanded(
+                child: Text(
+                  Format.tanggal(u.tanggal),
+                  style: AppTeks.kecil,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(u.komentar, style: AppTeks.jakarta(13.5, warna: AppColors.navy)),
+          const SizedBox(height: 8),
+          Text(
+            u.tampil
+                ? tr(
+                    'Sudah tampil di halaman destinasi.',
+                    'Shown on the destination page.',
+                  )
+                : tr(
+                    'Menunggu ditinjau admin sebelum tampil di halaman destinasi.',
+                    'Waiting for the admin to check it before it appears on the destination page.',
+                  ),
+            style: AppTeks.jakarta(
+              12.5,
+              warna: u.tampil ? AppColors.sukses : AppColors.aksenTua,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Empat langkah status: Dibuat -> Dibayar -> Dikonfirmasi -> Selesai.

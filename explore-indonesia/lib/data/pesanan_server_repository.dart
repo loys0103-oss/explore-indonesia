@@ -113,6 +113,47 @@ class PesananServerRepository extends ChangeNotifier {
     return _simpanSatu(json);
   }
 
+  /// E-tiket pesanan (Bagian C). Server menolak (422) kalau pesanan belum
+  /// Dikonfirmasi -> [PemesananException] berisi alasannya.
+  Future<ETiketServer> ambilETiket(int id) async {
+    _pastikanMasuk();
+    final dynamic json;
+    try {
+      json = await ApiClient.ambil('/akun/pemesanan/$id/etiket');
+    } on ApiException catch (e) {
+      return _gagal(e);
+    }
+    if (json is! Map || (json['kode'] as String? ?? '').isEmpty) {
+      throw PemesananException(
+        tr(
+          'Jawaban server tidak bisa dibaca.',
+          'The server response could not be read.',
+        ),
+      );
+    }
+    return ETiketServer.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  /// Kirim ulasan untuk pesanan yang Selesai (Bagian C). Ulasan masuk ke
+  /// menu Ulasan admin dan tampil di aplikasi setelah admin menampilkannya.
+  Future<PesananServer> kirimUlasan(
+    int id, {
+    required int rating,
+    required String komentar,
+  }) async {
+    _pastikanMasuk();
+    final dynamic json;
+    try {
+      json = await ApiClient.kirim('/akun/pemesanan/$id/ulasan', {
+        'rating': rating,
+        'komentar': komentar.trim(),
+      });
+    } on ApiException catch (e) {
+      return _gagal(e);
+    }
+    return _simpanSatu(json);
+  }
+
   PesananServer _simpanSatu(dynamic json) {
     final p = _pesananDariJawaban(json);
     if (p == null) {

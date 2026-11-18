@@ -96,7 +96,17 @@ class PesananServer {
     required this.nama,
     required this.email,
     required this.hp,
+    this.ulasan,
   });
+
+  /// Ulasan yang sudah ditulis untuk pesanan ini (null = belum).
+  final UlasanSaya? ulasan;
+
+  /// E-tiket tersedia (dari server) untuk status ini.
+  bool get punyaETiket => status == 'Dikonfirmasi' || status == 'Selesai';
+
+  /// Boleh menulis ulasan: kunjungan Selesai dan belum pernah diulas.
+  bool get bolehDiulas => status == 'Selesai' && ulasan == null;
 
   final int id;
   final String kode; // '#EXP-2026-483920'
@@ -138,5 +148,72 @@ class PesananServer {
     nama: json['nama'] as String? ?? '',
     email: json['email'] as String? ?? '',
     hp: json['hp'] as String? ?? '',
+    ulasan: json['ulasan'] is Map
+        ? UlasanSaya.fromJson(Map<String, dynamic>.from(json['ulasan'] as Map))
+        : null,
+  );
+}
+
+/// Ulasan yang ditulis pengguna untuk satu pesanan (tabel `ulasan`).
+class UlasanSaya {
+  const UlasanSaya({
+    required this.rating,
+    required this.komentar,
+    required this.tanggal,
+    required this.status,
+  });
+
+  final int rating; // 1–5
+  final String komentar;
+  final DateTime tanggal;
+
+  /// 'Disembunyikan' (menunggu admin) atau 'Tampil'.
+  final String status;
+
+  bool get tampil => status == 'Tampil';
+
+  factory UlasanSaya.fromJson(Map<String, dynamic> json) => UlasanSaya(
+    rating: keInt(json['rating']),
+    komentar: json['komentar'] as String? ?? '',
+    tanggal: keTanggal(json['tanggal']),
+    status: json['status'] as String? ?? '',
+  );
+}
+
+/// E-tiket dari server (GET /akun/pemesanan/{id}/etiket). Hanya ada untuk
+/// pesanan Dikonfirmasi (berlaku) atau Selesai (sudah dipakai).
+class ETiketServer {
+  const ETiketServer({
+    required this.kode,
+    required this.destinasi,
+    required this.tglKunjung,
+    required this.tanggalKunjungan,
+    required this.jumlah,
+    required this.nama,
+    required this.status,
+    required this.berlaku,
+    required this.isiQr,
+  });
+
+  final String kode;
+  final String destinasi;
+  final String tglKunjung;
+  final DateTime? tanggalKunjungan;
+  final int jumlah;
+  final String nama;
+  final String status;
+  final bool berlaku; // true = Dikonfirmasi; false = Selesai (sudah dipakai)
+  final String isiQr;
+
+  factory ETiketServer.fromJson(Map<String, dynamic> json) => ETiketServer(
+    kode: json['kode'] as String? ?? '',
+    destinasi: json['destinasi'] as String? ?? '',
+    tglKunjung: json['tglKunjung'] as String? ?? '',
+    tanggalKunjungan: keTanggalAtauNull(json['tanggalKunjungan']),
+    jumlah: keInt(json['jumlah']),
+    nama: json['nama'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    berlaku: json['berlaku'] == true,
+    isiQr: json['isiQr'] as String? ?? '',
   );
 }

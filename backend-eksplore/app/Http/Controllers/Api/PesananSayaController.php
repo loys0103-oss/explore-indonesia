@@ -7,7 +7,9 @@ use App\Models\Destinasi;
 use App\Models\Pembayaran;
 use App\Models\Pemesanan;
 use App\Models\Promo;
+use App\Models\Ulasan;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -159,14 +161,95 @@ class PesananSayaController extends Controller
             ->orderByDesc('tglPesan')
             ->orderByDesc('id')
             ->get();
-        // id destinasi diambil sekaligus (bukan satu per satu per pesanan).
+        // id destinasi & ulasan diambil sekaligus (bukan satu per satu per pesanan).
         $idPerNama = Destinasi::whereIn('nama', $daftar->pluck('destinasi')->unique())->pluck('id', 'nama');
+        $ulasanPerPesanan = Ulasan::whereIn('pemesanan_id', $daftar->pluck('id'))->get()->keyBy('pemesanan_id');
 
         return $daftar->map(fn (Pemesanan $p) => [
             ...$p->toArray(),
             'destinasi_id' => $idPerNama[$p->destinasi] ?? null,
             'subtotal' => (int) $p->hargaSatuan * $p->jumlah,
+            'ulasan' => $this->bentukUlasan($ulasanPerPesanan[$p->id] ?? null),
         ]);
+    }
+
+    /**
+     * GET /api/akun/pemesanan/{id}/etiket
+     * E-tiket hanya diberikan untuk pesanan "Dikonfirmasi" (masih berlaku)
+     * atau "Selesai" (sudah dipakai). Status lain -> 422.
+     */
+    public function etiket(Request $request, int $id)
+    {
+        $p = $this->milik($request)->findOrFail($id);
+        if (! in_array($p->status, ['Dikonfirmasi', 'Selesai'], true)) {
+            throw ValidationException::withMessages([
+                'status' => 'E-tiket belum tersedia. E-tiket terbit setelah pembayaran dikonfirmasi admin (status sekarang: '.$p->status.').',
+            ]);
+        }
+
+        return response()->json([
+            'kode' => $p->kode,
+            'destinasi' => $p->destinasi,
+            'tglKunjung' => $p->tglKunjung,
+            'tanggalKunjungan' => $p->tanggalKunjungan?->toDateString(),
+            'jumlah' => $p->jumlah,
+            'nama' => $p->nama,
+            'status' => $p->status,
+            'berlaku' => $p->status === 'Dikonfirmasi',
+            // Isi kode QR (bukan tiket resmi; dipindai petugas = kode booking).
+            'isiQr' => 'EXPLORE-INDONESIA|'.$p->kode.'|'.$p->id,
+        ]);
+    }
+
+    /**
+     * POST /api/akun/pemesanan/{id}/ulasan   isi: {rating (1–5), komentar}
+     * Hanya untuk pesanan "Selesai", satu kali per pesanan. Ulasan masuk ke
+     * menu Ulasan admin dengan status "Disembunyikan" dan baru tampil di
+     * aplikasi setelah admin menekan Tampilkan (moderasi).
+     */
+    public function ulas(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'komentar' => ['required', 'string', 'min:10', 'max:1000'],
+        ], [
+            'rating.required' => 'Pilih rating 1 sampai 5 bintang.',
+            'rating.min' => 'Pilih rating 1 sampai 5 bintang.',
+            'rating.max' => 'Pilih rating 1 sampai 5 bintang.',
+            'komentar.required' => 'Tulis ulasanmu terlebih dahulu.',
+            'komentar.min' => 'Ulasan minimal 10 huruf.',
+            'komentar.max' => 'Ulasan maksimal 1000 huruf.',
+        ]);
+
+        $p = $this->milik($request)->findOrFail($id);
+        if ($p->status !== 'Selesai') {
+            throw ValidationException::withMessages([
+                'status' => 'Ulasan bisa ditulis setelah kunjungan ditandai Selesai oleh admin.',
+            ]);
+        }
+        if (Ulasan::where('pemesanan_id', $p->id)->exists()) {
+            throw ValidationException::withMessages([
+                'ulasan' => 'Pesanan ini sudah kamu ulas.',
+            ]);
+        }
+
+        try {
+            Ulasan::create([
+                'nama' => $request->user()->nama,
+                'destinasi' => $p->destinasi,
+                'rating' => $data['rating'],
+                'komentar' => trim($data['komentar']),
+                'tanggal' => Carbon::now(self::ZONA)->toDateString(),
+                'status' => 'Disembunyikan',
+                'pengguna_id' => $request->user()->id,
+                'pemesanan_id' => $p->id,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Dua kiriman bersamaan: yang kedua ditolak oleh kolom unik.
+            throw ValidationException::withMessages(['ulasan' => 'Pesanan ini sudah kamu ulas.']);
+        }
+
+        return response()->json($this->bentukPesanan($p->fresh()), 201);
     }
 
     /**
@@ -319,6 +402,13 @@ class PesananSayaController extends Controller
             ...$p->toArray(),
             'destinasi_id' => $destinasi?->id,
             'subtotal' => (int) $p->hargaSatuan * $p->jumlah,
+            'ulasan' => $this->bentukUlasan(Ulasan::where('pemesanan_id', $p->id)->first()),
         ];
+    }
+
+    /** Ulasan milik pesanan ini (null = belum diulas). */
+    private function bentukUlasan(?Ulasan $u): ?array
+    {
+        return $u?->only(['id', 'rating', 'komentar', 'tanggal', 'status']);
     }
 }

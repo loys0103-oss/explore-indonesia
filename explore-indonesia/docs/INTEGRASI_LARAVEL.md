@@ -1,6 +1,6 @@
 # Integrasi Flutter ↔ Laravel — Explore Indonesia
 
-> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–6 selesai, Langkah 7 Bagian A & B selesai).
+> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–7 selesai: A, B, dan C).
 > Dokumen versi sebelumnya berisi *rancangan* tabel berbahasa Inggris
 > (`destinations`, `bookings`, …). Rancangan itu **tidak dipakai**: tabel
 > yang benar-benar dibuat mengikuti data admin (`DATA_AWAL` di
@@ -52,8 +52,8 @@ Semua tabel ada di schema `laravel` Supabase. Setiap tabel punya alamat:
 | `promo` | kode, diskon, untuk, berlaku, kuota, terpakai, aktif | ✅ | ✅ kode promo di Konfirmasi (dicek server) |
 | `pengguna` | nama, email, hp, **password** *(hash, tidak pernah dikirim API)*, bergabung, status | ✅ | ✅ Daftar, Login, Profil, Keluar |
 | `favorit` *(baru, Langkah 6)* | pengguna_id, destinasi_id, dibuat. Unik per pasangan; ikut terhapus kalau pengguna/destinasi dihapus | — (tidak ada menu di admin) | ✅ tombol hati, layar Favorit, angka di Profil |
-| `pemesanan` | kode, nama, email, hp, destinasi *(nama)*, tglPesan, tglKunjung, jumlah, total, metode, status, **pengguna_id, tanggalKunjungan, hargaSatuan, kodePromo, diskon, biayaAdmin** | ✅ (+ detail promo & biaya admin) | ✅ membuat pesanan (A), "Saya sudah bayar" & Pesanan Saya (B); ⏳ e-tiket & ulasan (C) |
-| `ulasan` | nama, destinasi *(nama)*, rating, komentar, tanggal, status | ✅ | ✅ Detail (status Tampil) + jumlah ulasan |
+| `pemesanan` | kode, nama, email, hp, destinasi *(nama)*, tglPesan, tglKunjung, jumlah, total, metode, status, **pengguna_id, tanggalKunjungan, hargaSatuan, kodePromo, diskon, biayaAdmin** | ✅ (+ detail promo & biaya admin) | ✅ membuat pesanan (A), "Saya sudah bayar" & Pesanan Saya (B), e-tiket (C) |
+| `ulasan` | nama, destinasi *(nama)*, rating, komentar, tanggal, status, **pengguna_id, pemesanan_id** *(unik)* | ✅ (moderasi Tampilkan/Sembunyikan) | ✅ Detail (status Tampil) + jumlah ulasan; menulis ulasan setelah pesanan Selesai (7C) |
 | `notifikasi` | judul, pesan, tujuan, tanggal | ✅ | ✅ Notifikasi (tujuan "Semua pengguna") |
 
 Alamat tambahan:
@@ -74,6 +74,8 @@ Alamat tambahan:
 | `GET /api/akun/pemesanan` 🔒 | pesanan milik saya, terbaru dulu (+ `destinasi_id`, `subtotal`) | Flutter, Pesanan Saya & angka Profil |
 | `GET /api/akun/pemesanan/{id}` 🔒 | satu pesanan milik saya (milik orang lain → 404) | Flutter, Detail Pesanan |
 | `POST /api/akun/pemesanan/{id}/bayar` 🔒 | "Saya sudah bayar": Menunggu Pembayaran → **Menunggu Konfirmasi** (status lain → 422) | Flutter, tombol Saya sudah bayar |
+| `GET /api/akun/pemesanan/{id}/etiket` 🔒 | e-tiket: kode, destinasi, tanggal, jumlah, nama, `berlaku` (Dikonfirmasi = true, Selesai = false), `isiQr`. Status lain → 422 | Flutter, E-Tiket |
+| `POST /api/akun/pemesanan/{id}/ulasan` 🔒 | isi: rating (1–5), komentar (10–1000 huruf). Hanya pesanan **Selesai**, sekali per pesanan → ulasan **Disembunyikan** (menunggu admin) | Flutter, Tulis Ulasan |
 | `GET /api/destinasi/{id}/pelengkap` | `{ulasan: [status Tampil, terbaru dulu], aktivitas: [status Aktif], kuliner: [status Aktif]}` untuk satu destinasi | Flutter, halaman Detail Wisata |
 
 🔒 = butuh header `Authorization: Bearer <token>` (Laravel Sanctum, tabel
@@ -115,6 +117,15 @@ Aturan pemesanan (`PesananSayaController`, Langkah 7 Bagian A):
 - Alur status: Menunggu Pembayaran →(aplikasi: Saya sudah bayar)→ Menunggu Konfirmasi
   →(admin: Konfirmasi)→ Dikonfirmasi →(admin: Tandai Selesai)→ Selesai. Admin juga bisa
   Tolak/Batalkan → Dibatalkan. Tombol admin tidak diubah (memakai `PATCH /api/pemesanan/{id}`).
+- **E-tiket** (Bagian C) hanya diberikan server untuk status Dikonfirmasi (berlaku) dan
+  Selesai (sudah dipakai). Aplikasi selalu mengambilnya baru dari server, jadi pesanan yang
+  dibatalkan tidak pernah menampilkan e-tiket. QR berisi `EXPLORE-INDONESIA|<kode>|<id>`
+  (QR DEMO, bukan tiket resmi).
+- **Ulasan** (Bagian C): nama = nama akun, destinasi = destinasi pesanan, tanggal = hari ini.
+  Status awal **Disembunyikan** (sesuai judul menu admin "Moderasi ulasan wisatawan sebelum
+  tampil di aplikasi"); admin menekan **Tampilkan** → muncul di Detail Wisata & jumlah ulasan
+  bertambah. Pesanan Saya membawa `ulasan` (rating, komentar, tanggal, status) supaya aplikasi
+  tahu pesanan sudah diulas.
 
 Aturan favorit (`FavoritController`): id pengguna selalu diambil dari **token**,
 jadi pengguna hanya bisa melihat/mengubah favoritnya sendiri. Tabel `favorit`
@@ -147,10 +158,10 @@ Catatan tabel:
 | `lib/data/notifikasi_repository.dart` | `muatPengumuman()` mengambil GET /api/notifikasi dan menggabungkannya dengan notifikasi lokal |
 | `lib/data/auth_repository.dart` | `AuthRepository.pakaiApi` (true di aplikasi). Login menyimpan token; kalau **Ingat saya** dicentang, token + data pengguna disimpan di browser (`sesi_token_v1`, `sesi_pengguna`) sehingga tetap masuk setelah dibuka ulang. Saat dibuka ulang, `segarkanProfil()` menanyakan GET /akun/profil: token ditolak → dikeluarkan dan diarahkan ke Login; server mati → tetap memakai data tersimpan |
 | `lib/data/favorit_repository.dart` | `FavoritRepository.pakaiApi` (true di aplikasi). Favorit diambil dari server di belakang layar saat tombol hati pertama kali tampil, lalu diingat sampai akun berganti. Hati langsung berubah saat ditekan, lalu dikirim ke server **berurutan**; kalau gagal, hati kembali seperti semula + pesan. Layar Favorit selalu mengambil daftar baru (terbaru di atas). Belum masuk → `AuthException(perluMasuk: true)` → halaman membuka Login |
-| `lib/data/pesanan_server_repository.dart` | `PesananServerRepository.pakaiApi` (true di aplikasi). `hitung()`, `buat()`, `muatSemua()`, `ambil(id)`, `sudahBayar(id)` ke `/akun/pemesanan`. Daftar diingat per akun (ganti akun → dilupakan). Model di `lib/models/pesanan_server.dart` (`DrafPesananServer`, `RincianHarga`, `PesananServer`) |
+| `lib/data/pesanan_server_repository.dart` | `PesananServerRepository.pakaiApi` (true di aplikasi). `hitung()`, `buat()`, `muatSemua()`, `ambil(id)`, `sudahBayar(id)`, `ambilETiket(id)`, `kirimUlasan(id)` ke `/akun/pemesanan`. Daftar diingat per akun (ganti akun → dilupakan). Model di `lib/models/pesanan_server.dart` (`DrafPesananServer`, `RincianHarga`, `PesananServer`) |
 | `lib/models/*.dart` | `Wisata.dariDestinasiApi`, `Ulasan.dariApi`, `Aktivitas.dariApi`, `Kuliner.dariApi`, `Notifikasi.dariApi` menerjemahkan kolom Laravel |
 | `test/flutter_test_config.dart` | Semua tes otomatis memakai data contoh (wisata, metode) dan tidak mengambil pengumuman, akun, favorit & pemesanan lokal (`pakaiApi = false`) → tes tidak butuh server |
-| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart`, `test/langkah5_akun_api_test.dart`, `test/langkah6_favorit_api_test.dart`, `test/langkah7a_pemesanan_api_test.dart`, `test/langkah7b_pesanan_saya_test.dart` | Tes API dengan server palsu (`MockClient`) |
+| `test/wisata_api_test.dart`, `test/langkah234_api_test.dart`, `test/langkah5_akun_api_test.dart`, `test/langkah6_favorit_api_test.dart`, `test/langkah7a_pemesanan_api_test.dart`, `test/langkah7b_pesanan_saya_test.dart`, `test/langkah7c_etiket_ulasan_test.dart` | Tes API dengan server palsu (`MockClient`) |
 
 Paket baru: **`http`** (buatan tim Dart). CORS sudah diperiksa: Laravel
 mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
@@ -175,7 +186,8 @@ mengizinkan Flutter web dari port mana pun (`Access-Control-Allow-Origin: *`).
 | Pesanan Saya (tab) | API `/akun/pemesanan`: tab Aktif (Menunggu Pembayaran/Konfirmasi, Dikonfirmasi) & Riwayat (Selesai, Dibatalkan, Gagal); tarik ke bawah / tombol segarkan | ✅ Langkah 7B |
 | Detail Pesanan (server, baru) | status + 4 langkah, tombol **Saya sudah bayar**; saat Menunggu Konfirmasi memeriksa server tiap 15 detik | ✅ Langkah 7B |
 | Profil — angka pesanan aktif & destinasi dikunjungi | API `/akun/pemesanan` | ✅ Langkah 7B |
-| E-Tiket | masih browser (localStorage) | ⏳ Langkah 7 Bagian C |
+| E-Tiket (server, baru) | API `/etiket`: kode booking besar + QR demo, Berlaku / Sudah digunakan | ✅ Langkah 7C |
+| Detail Pesanan — Lihat E-Tiket & ulasan | tombol **Lihat E-Tiket** (Dikonfirmasi/Selesai); pesanan Selesai: **Tulis Ulasan** (bintang + komentar) atau "Ulasanmu" + status tinjauan | ✅ Langkah 7C |
 | Metode Pembayaran | API `pembayaran` (yang aktif) | ✅ Langkah 3 |
 | Notifikasi | notifikasi lokal (pesanan, pembayaran) + pengumuman dari API `notifikasi` | ✅ Langkah 4 |
 | Tips | teks tetap `konten_tips.dart` | ❓ perlu keputusan |
@@ -234,7 +246,7 @@ Nama yang berbeda antara Supabase dan data contoh dicatat di
 | 6 | Favorit | `favorit` (baru) | ✅ selesai (tabel + `/akun/favorit`) |
 | 7A | Membuat pesanan (jumlah orang, metode, promo, total dari server) | `pemesanan` (+6 kolom), `promo`, `pembayaran` | ✅ selesai |
 | 7B | "Saya sudah bayar", konfirmasi admin, Pesanan Saya dari API | `pemesanan` | ✅ selesai |
-| 7C | E-tiket (Dikonfirmasi), ulasan setelah Selesai | `pemesanan`, `ulasan` | ⏳ |
+| 7C | E-tiket (Dikonfirmasi), ulasan setelah Selesai | `pemesanan`, `ulasan` (+2 kolom) | ✅ selesai |
 
 Keputusan yang masih terbuka:
 1. **Tips**: tampilkan artikel dari tabel `tips` (status Terbit), atau tetap brosur tetap?
@@ -263,7 +275,10 @@ Keputusan yang masih terbuka:
   di Detail Pesanan selama Menunggu Konfirmasi). Belum ada notifikasi push.
 - `destinasi.rating` diisi admin, **tidak** dihitung dari tabel ulasan.
   Jadi rating bisa berbeda dengan rata-rata ulasan yang tampil.
-- Tabel ulasan belum mencatat akun penulis; ulasan belum bisa ditulis dari aplikasi.
+- Ulasan contoh lama tidak punya akun penulis (`pengguna_id` kosong). Ulasan baru dari aplikasi punya.
+- `destinasi.rating` tetap diisi admin (tidak dihitung ulang dari ulasan baru).
+- Layar lama berbasis browser (pembayaran simulasi, e-tiket & refund lokal, jenis tiket Dewasa/Anak)
+  masih ada di kode untuk tes lama, tetapi tidak dipakai aplikasi lagi. Bisa dihapus bersama tesnya.
 - Favorit lama yang dulu disimpan di browser (sebelum Langkah 6) **tidak dipindahkan** ke server
   (sebagian memakai nomor id lama yang sekarang menunjuk destinasi lain). Tandai ulang dengan tombol hati.
 - Favorit untuk destinasi yang diubah admin menjadi Draf tetap tersimpan, tetapi tidak tampil di
