@@ -10,11 +10,12 @@ class TipsController extends Controller
 {
     /**
      * GET /api/tips
-     * Menampilkan semua artikel tips, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya artikel berstatus Terbit (bukan Draf).
+     * Admin melihat SEMUA artikel lewat GET /api/admin/semua.
      */
     public function index()
     {
-        return Tips::orderBy('id')->get();
+        return Tips::where('status', 'Terbit')->orderBy('id')->get();
     }
 
     /**

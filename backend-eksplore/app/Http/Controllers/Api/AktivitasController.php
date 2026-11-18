@@ -10,11 +10,12 @@ class AktivitasController extends Controller
 {
     /**
      * GET /api/aktivitas
-     * Menampilkan semua aktivitas, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya aktivitas berstatus Aktif.
+     * Admin melihat SEMUA aktivitas lewat GET /api/admin/semua.
      */
     public function index()
     {
-        return Aktivitas::orderBy('id')->get();
+        return Aktivitas::where('status', 'Aktif')->orderBy('id')->get();
     }
 
     /**

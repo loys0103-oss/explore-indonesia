@@ -10,11 +10,14 @@ class UlasanController extends Controller
 {
     /**
      * GET /api/ulasan
-     * Menampilkan semua ulasan, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya ulasan berstatus Tampil.
+     * Penanda akun & pesanan penulis (pengguna_id, pemesanan_id) tidak ikut dikirim.
+     * Admin melihat SEMUA ulasan lewat GET /api/admin/semua.
      */
     public function index()
     {
-        return Ulasan::orderBy('id')->get();
+        return Ulasan::where('status', 'Tampil')->orderBy('id')->get()
+            ->makeHidden(['pengguna_id', 'pemesanan_id']);
     }
 
     /**

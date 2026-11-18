@@ -174,11 +174,10 @@
     <form class="kotak-login" id="formLogin">
       <h2>Masuk Admin</h2>
       <p class="pudar">Silakan masuk sebagai Admin Utama.</p>
-      <div class="bidang"><label>Email</label><input id="loginEmail" type="email" placeholder="admin@eksploreindonesia.id" required></div>
-      <div class="bidang"><label>Kata Sandi</label><input id="loginSandi" type="password" placeholder="••••••••" required></div>
-      <button class="tombol tombol-utama tombol-penuh" type="submit">Masuk</button>
+      <div class="bidang"><label>Email</label><input id="loginEmail" type="email" placeholder="Email admin" autocomplete="username" required></div>
+      <div class="bidang"><label>Kata Sandi</label><input id="loginSandi" type="password" placeholder="••••••••" autocomplete="current-password" required></div>
+      <button class="tombol tombol-utama tombol-penuh" type="submit" id="tombolMasuk">Masuk</button>
       <div class="salah" id="loginSalah"></div>
-      <div class="petunjuk"><b>Akun contoh:</b><br>Email: admin@eksploreindonesia.id<br>Sandi: admin123</div>
     </form>
   </div>
 </div>
@@ -199,7 +198,7 @@
         <div><h1 id="judulHalaman">Dashboard</h1><div class="sub" id="subHalaman"></div></div>
       </div>
       <div class="profil-admin">
-        <div style="text-align:right"><div class="tebal">Admin Utama</div><div class="kecil">admin@eksploreindonesia.id</div></div>
+        <div style="text-align:right"><div class="tebal" id="namaAdmin">Admin Utama</div><div class="kecil" id="emailAdmin"></div></div>
         <div class="avatar">AU</div>
       </div>
     </div>
@@ -310,17 +309,39 @@ DI_SERVER.forEach(k => DB[k] = []);
 const STATUS_SERVER = {};   // 'memuat' | 'siap' | 'gagal' untuk tiap tabel DI_SERVER
 const diServer = kunci => DI_SERVER.includes(kunci);
 
+/* Token login admin (dari POST /api/admin/masuk). Disimpan di sessionStorage,
+   jadi hanya berlaku di tab ini dan hilang saat tab ditutup. */
+const KUNCI_TOKEN = 'adminToken';
+let tokenAdmin = null;
+try{ tokenAdmin = sessionStorage.getItem(KUNCI_TOKEN); sessionStorage.removeItem('adminMasuk'); }catch(e){}
+function simpanToken(t){
+  tokenAdmin = t;
+  try{ t ? sessionStorage.setItem(KUNCI_TOKEN, t) : sessionStorage.removeItem(KUNCI_TOKEN); }catch(e){}
+}
+
 // Mengirim permintaan ke API. Kalau gagal, melempar Error dengan pesan yang mudah dibaca.
+// Token admin selalu ikut dikirim di header "Authorization: Bearer <token>".
 async function api(cara, alamat, isi){
   let jawab;
+  const kepala = {'Accept':'application/json', 'Content-Type':'application/json'};
+  if(tokenAdmin) kepala['Authorization'] = 'Bearer ' + tokenAdmin;
   try{
     jawab = await fetch(API_DASAR + alamat, {
       method: cara,
-      headers: {'Accept':'application/json', 'Content-Type':'application/json'},
+      headers: kepala,
       body: isi ? JSON.stringify(isi) : undefined
     });
   }catch(e){ throw new Error('Tidak bisa terhubung ke server. Pastikan "php artisan serve" sedang berjalan.'); }
   const data = await jawab.json().catch(()=>null);
+  // 401 = token tidak ada / salah / kedaluwarsa (12 jam). 403 = bukan token admin.
+  // Kecuali saat sedang mencoba masuk: admin dikeluarkan ke halaman login.
+  if((jawab.status===401 || jawab.status===403) && alamat!=='/admin/masuk'){
+    sesiBerakhir(jawab.status===401
+      ? 'Sesi admin sudah berakhir. Silakan masuk lagi.'
+      : 'Akun ini bukan Admin Utama.');
+    throw new Error('Silakan masuk lagi sebagai Admin Utama.');
+  }
+  if(jawab.status===429) throw new Error('Terlalu banyak percobaan. Tunggu 1 menit, lalu coba lagi.');
   if(!jawab.ok){
     // Error 422 = isian tidak lolos pemeriksaan Laravel; tampilkan pesan pertamanya.
     const pesanPertama = data && data.errors ? Object.values(data.errors)[0][0] : null;
@@ -578,28 +599,51 @@ const MENU = [
 let halamanAktif = 'dashboard';
 let kataCari = '', nilaiFilter = '';
 
-document.getElementById('formLogin').addEventListener('submit', e=>{
+// Login: email & kata sandi diperiksa SERVER (POST /api/admin/masuk), bukan di halaman ini.
+document.getElementById('formLogin').addEventListener('submit', async e=>{
   e.preventDefault();
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const salah = document.getElementById('loginSalah');
+  const tombol = document.getElementById('tombolMasuk');
+  const email = document.getElementById('loginEmail').value.trim();
   const sandi = document.getElementById('loginSandi').value;
-  if(email==='admin@eksploreindonesia.id' && sandi==='admin123'){
-    try{ sessionStorage.setItem('adminMasuk','1'); }catch(e){}
-    tampilkanAdmin();
-  } else {
-    document.getElementById('loginSalah').textContent = 'Email atau kata sandi salah.';
+  salah.textContent = '';
+  tombol.disabled = true; tombol.textContent = 'Memeriksa...';
+  try{
+    const hasil = await api('POST', '/admin/masuk', {email, password: sandi});
+    simpanToken(hasil.token);
+    document.getElementById('loginSandi').value = '';
+    tampilkanAdmin(hasil.admin);
+  }catch(err){
+    salah.textContent = err.message;
+  }finally{
+    tombol.disabled = false; tombol.textContent = 'Masuk';
   }
 });
-document.getElementById('tombolKeluar').onclick = ()=>{
-  try{ sessionStorage.removeItem('adminMasuk'); }catch(e){}
-  document.getElementById('halamanAdmin').classList.add('tersembunyi');
-  document.getElementById('halamanLogin').classList.remove('tersembunyi');
+document.getElementById('tombolKeluar').onclick = async ()=>{
+  // Token dihapus di server, supaya tidak bisa dipakai lagi.
+  try{ await api('POST', '/admin/keluar'); }catch(e){}
+  sesiBerakhir('');
 };
 document.getElementById('tombolMenuHp').onclick = ()=> document.getElementById('samping').classList.toggle('buka');
 
-function tampilkanAdmin(){
+// Kembali ke halaman login dan membuang semua data dari layar.
+function sesiBerakhir(pesan){
+  simpanToken(null);
+  DI_SERVER.forEach(k => DB[k] = []);
+  tutupModal();
+  document.getElementById('halamanAdmin').classList.add('tersembunyi');
+  document.getElementById('halamanLogin').classList.remove('tersembunyi');
+  document.getElementById('loginSalah').textContent = pesan || '';
+}
+
+function tampilkanAdmin(admin){
+  document.getElementById('namaAdmin').textContent = (admin && admin.nama) || 'Admin Utama';
+  document.getElementById('emailAdmin').textContent = (admin && admin.email) || '';
   document.getElementById('halamanLogin').classList.add('tersembunyi');
   document.getElementById('halamanAdmin').classList.remove('tersembunyi');
+  DI_SERVER.forEach(k => STATUS_SERVER[k] = 'memuat');
   buka('dashboard');
+  muatDariServer();   // data diambil SETELAH login, memakai token admin
 }
 
 function gambarMenu(){
@@ -887,10 +931,13 @@ function bukaModal(judul, html){
 function tutupModal(){ document.getElementById('tempatModal').innerHTML=''; }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') tutupModal(); });
 
-/* Mulai: kalau sudah login di tab ini, langsung masuk */
-try{ if(sessionStorage.getItem('adminMasuk')==='1') tampilkanAdmin(); }catch(e){}
-/* Setiap halaman dibuka, data tabel DI_SERVER selalu diambil baru dari API */
-muatDariServer();
+/* Mulai: kalau tab ini masih menyimpan token, periksa dulu ke server apakah
+   token itu masih berlaku. Kalau ya, langsung masuk dan ambil data baru. */
+if(tokenAdmin){
+  api('GET', '/admin/profil')
+    .then(admin => tampilkanAdmin(admin))
+    .catch(e => { if(tokenAdmin){ simpanToken(null); document.getElementById('loginSalah').textContent = e.message; } });
+}
 </script>
 </body>
 </html>

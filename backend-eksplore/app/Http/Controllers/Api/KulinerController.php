@@ -10,11 +10,12 @@ class KulinerController extends Controller
 {
     /**
      * GET /api/kuliner
-     * Menampilkan semua resto, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya resto berstatus Aktif.
+     * Admin melihat SEMUA resto lewat GET /api/admin/semua.
      */
     public function index()
     {
-        return Kuliner::orderBy('id')->get();
+        return Kuliner::where('status', 'Aktif')->orderBy('id')->get();
     }
 
     /**

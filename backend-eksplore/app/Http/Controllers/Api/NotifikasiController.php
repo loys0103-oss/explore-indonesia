@@ -10,11 +10,13 @@ class NotifikasiController extends Controller
 {
     /**
      * GET /api/notifikasi
-     * Menampilkan semua notifikasi, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya pengumuman untuk "Semua pengguna".
+     * Notifikasi "Pengguna tertentu" bisa berisi data pesanan seseorang,
+     * jadi hanya terlihat oleh admin (GET /api/admin/semua).
      */
     public function index()
     {
-        return Notifikasi::orderBy('id')->get();
+        return Notifikasi::where('tujuan', 'Semua pengguna')->orderBy('id')->get();
     }
 
     /**

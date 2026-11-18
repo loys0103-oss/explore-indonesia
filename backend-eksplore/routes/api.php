@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminAuthController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AkunController;
 use App\Http\Controllers\Api\AktivitasController;
@@ -14,19 +15,28 @@ use App\Http\Controllers\Api\PesananSayaController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\TipsController;
 use App\Http\Controllers\Api\UlasanController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Akun wisatawan (aplikasi Flutter) — Langkah 5.
+/*
+ * API dibagi TIGA kelompok (Tahap 7: mengunci admin):
+ *   1. AKUN WISATAWAN  -> butuh token wisatawan (aplikasi Flutter)
+ *   2. ADMIN UTAMA     -> butuh token admin (halaman admin)
+ *   3. TERBUKA         -> tanpa login, hanya data yang boleh dilihat semua orang
+ */
+
+// =====================================================================
+// 1. AKUN WISATAWAN (aplikasi Flutter) — Langkah 5.
 // Daftar & masuk dibatasi 10 kali per menit, supaya kata sandi tidak bisa
 // ditebak dengan mencoba berkali-kali.
+// =====================================================================
 Route::prefix('akun')->group(function () {
     Route::middleware('throttle:10,1')->group(function () {
         Route::post('daftar', [AkunController::class, 'daftar']);
         Route::post('masuk', [AkunController::class, 'masuk']);
     });
-    // Butuh token: header "Authorization: Bearer <token>"
-    Route::middleware('auth:sanctum')->group(function () {
+    // Butuh token WISATAWAN: header "Authorization: Bearer <token>".
+    // Token admin ditolak (403) oleh penjaga "wisatawan".
+    Route::middleware(['auth:sanctum', 'wisatawan'])->group(function () {
         Route::get('profil', [AkunController::class, 'profil']);
         Route::put('profil', [AkunController::class, 'ubahProfil']);
         Route::post('keluar', [AkunController::class, 'keluar']);
@@ -48,44 +58,61 @@ Route::prefix('akun')->group(function () {
     });
 });
 
-// Admin: ambil kesepuluh tabel sekaligus dalam satu permintaan (dipakai saat admin dibuka).
-Route::get('admin/semua', [AdminController::class, 'semua']);
+// =====================================================================
+// 2. ADMIN UTAMA (halaman public/admin/index.html) — Tahap 7.
+// Masuk dibatasi 5 kali per menit supaya kata sandi tidak bisa ditebak.
+// Semua rute lain di grup ini butuh token ADMIN: "auth:sanctum" menolak
+// permintaan tanpa token (401), lalu "admin" menolak token wisatawan (403).
+// =====================================================================
+Route::post('admin/masuk', [AdminAuthController::class, 'masuk'])->middleware('throttle:5,1');
 
-// Data pelengkap halaman Detail Wisata di aplikasi Flutter
-// (ulasan Tampil + aktivitas Aktif + kuliner Aktif) dalam satu permintaan.
+Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+    Route::get('admin/profil', [AdminAuthController::class, 'profil']);
+    Route::post('admin/keluar', [AdminAuthController::class, 'keluar']);
+
+    // Kesepuluh tabel LENGKAP (termasuk Draf/Nonaktif dan data pribadi)
+    // dalam satu permintaan, dipakai saat halaman admin dibuka.
+    Route::get('admin/semua', [AdminController::class, 'semua']);
+
+    // Tambah (POST), lihat satu (GET /{id}), ubah (PUT/PATCH), hapus (DELETE).
+    // Termasuk saklar, Tampilkan/Sembunyikan ulasan, dan Kirim Notifikasi.
+    // Daftar (GET tanpa id) tabel-tabel ini ada di kelompok TERBUKA di bawah.
+    foreach ([
+        'destinasi' => DestinasiController::class,
+        'aktivitas' => AktivitasController::class,
+        'kuliner' => KulinerController::class,
+        'tips' => TipsController::class,
+        'pembayaran' => PembayaranController::class,
+        'ulasan' => UlasanController::class,
+        'notifikasi' => NotifikasiController::class,
+    ] as $tabel => $controller) {
+        Route::apiResource($tabel, $controller)
+            ->except('index')
+            ->parameters([$tabel => $tabel]);
+    }
+
+    // Tabel yang SELURUHNYA khusus admin (berisi data pribadi / kode promo):
+    // daftar pengguna, semua pemesanan (termasuk konfirmasi), dan promo.
+    Route::apiResource('pengguna', PenggunaController::class)
+        ->parameters(['pengguna' => 'pengguna']);
+    Route::apiResource('pemesanan', PemesananController::class)
+        ->parameters(['pemesanan' => 'pemesanan']);
+    Route::apiResource('promo', PromoController::class)
+        ->parameters(['promo' => 'promo']);
+});
+
+// =====================================================================
+// 3. TERBUKA (tanpa login) — dibaca aplikasi Flutter.
+// Hanya data yang memang boleh dilihat semua orang:
+//   destinasi Aktif, aktivitas & kuliner Aktif, tips Terbit,
+//   ulasan Tampil, metode pembayaran aktif, pengumuman "Semua pengguna".
+// (Penyaringannya ada di fungsi index() masing-masing controller.)
+// =====================================================================
+Route::get('destinasi', [DestinasiController::class, 'index']);
 Route::get('destinasi/{destinasi}/pelengkap', [DestinasiController::class, 'pelengkap']);
-
-// Destinasi: GET /api/destinasi, POST /api/destinasi,
-// GET/PUT/PATCH/DELETE /api/destinasi/{destinasi}
-Route::apiResource('destinasi', DestinasiController::class)
-    ->parameters(['destinasi' => 'destinasi']);
-
-// Aktivitas: GET /api/aktivitas, POST /api/aktivitas,
-// GET/PUT/PATCH/DELETE /api/aktivitas/{aktivitas}
-Route::apiResource('aktivitas', AktivitasController::class)
-    ->parameters(['aktivitas' => 'aktivitas']);
-
-// Kuliner, Tips, Pembayaran, Promo — pola alamatnya sama seperti di atas:
-// GET /api/{tabel}, POST /api/{tabel}, GET/PUT/PATCH/DELETE /api/{tabel}/{id}
-Route::apiResource('kuliner', KulinerController::class)
-    ->parameters(['kuliner' => 'kuliner']);
-Route::apiResource('tips', TipsController::class)
-    ->parameters(['tips' => 'tips']);
-Route::apiResource('pembayaran', PembayaranController::class)
-    ->parameters(['pembayaran' => 'pembayaran']);
-Route::apiResource('promo', PromoController::class)
-    ->parameters(['promo' => 'promo']);
-
-// Pengguna, Pemesanan, Ulasan, Notifikasi — pola alamatnya sama.
-Route::apiResource('pengguna', PenggunaController::class)
-    ->parameters(['pengguna' => 'pengguna']);
-Route::apiResource('pemesanan', PemesananController::class)
-    ->parameters(['pemesanan' => 'pemesanan']);
-Route::apiResource('ulasan', UlasanController::class)
-    ->parameters(['ulasan' => 'ulasan']);
-Route::apiResource('notifikasi', NotifikasiController::class)
-    ->parameters(['notifikasi' => 'notifikasi']);
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::get('aktivitas', [AktivitasController::class, 'index']);
+Route::get('kuliner', [KulinerController::class, 'index']);
+Route::get('tips', [TipsController::class, 'index']);
+Route::get('ulasan', [UlasanController::class, 'index']);
+Route::get('pembayaran', [PembayaranController::class, 'index']);
+Route::get('notifikasi', [NotifikasiController::class, 'index']);

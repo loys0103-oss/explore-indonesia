@@ -10,11 +10,12 @@ class PembayaranController extends Controller
 {
     /**
      * GET /api/pembayaran
-     * Menampilkan semua metode pembayaran, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya metode yang saklarnya aktif.
+     * Admin melihat SEMUA metode lewat GET /api/admin/semua.
      */
     public function index()
     {
-        return Pembayaran::orderBy('id')->get();
+        return Pembayaran::where('aktif', true)->orderBy('id')->get();
     }
 
     /**

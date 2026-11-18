@@ -1,6 +1,7 @@
 # Integrasi Flutter ↔ Laravel — Explore Indonesia
 
-> **Status dokumen:** sesuai kondisi kode per **16 Nov 2026** (Langkah 0–7 selesai: A, B, dan C).
+> **Status dokumen:** sesuai kondisi kode per **18 Nov 2026** (Langkah 0–7 selesai: A, B, dan C;
+> Tahap 7 "mengunci admin" selesai, lihat §2.1).
 > Dokumen versi sebelumnya berisi *rancangan* tabel berbahasa Inggris
 > (`destinations`, `bookings`, …). Rancangan itu **tidak dipakai**: tabel
 > yang benar-benar dibuat mengikuti data admin (`DATA_AWAL` di
@@ -33,14 +34,15 @@ Daftar isi
 - Nama tabel & kolom **mengikuti `DATA_AWAL` di file admin** (bahasa
   Indonesia, beberapa memakai huruf besar di tengah, mis. `jamBuka`,
   `hargaRata`, `tglPesan`). Flutter yang menyesuaikan, bukan sebaliknya.
-- Hanya ada satu jenis admin (Admin Utama). API **belum** dikunci dengan
-  login (lihat §7).
+- Hanya ada satu jenis admin (Admin Utama). API yang mengubah data atau
+  menampilkan data pribadi **dikunci untuk Admin Utama** yang sudah login (§2.1).
 
 ## 2. Backend Laravel yang sudah ada
 
 Semua tabel ada di schema `laravel` Supabase. Setiap tabel punya alamat:
 `GET /api/{tabel}`, `GET /api/{tabel}/{id}`, `POST /api/{tabel}`,
 `PUT/PATCH /api/{tabel}/{id}`, `DELETE /api/{tabel}/{id}`.
+Siapa yang boleh memakainya dijelaskan di §2.1.
 
 | Tabel | Kolom | Dipakai admin | Dipakai Flutter |
 |---|---|---|---|
@@ -60,7 +62,7 @@ Alamat tambahan:
 
 | Alamat | Isi | Dipakai oleh |
 |---|---|---|
-| `GET /api/admin/semua` | kesepuluh tabel sekaligus (±2,6 detik) | admin saat dibuka |
+| `GET /api/admin/semua` 🛡️ | kesepuluh tabel sekaligus, lengkap (±2,6 detik). Butuh token admin | admin saat dibuka |
 | `POST /api/akun/daftar` | isi: nama, email, hp, password → pengguna baru (status Aktif, bergabung hari ini). Tidak memberi token | Flutter, Daftar |
 | `POST /api/akun/masuk` | isi: identitas (email **atau** no. HP), password → `{token, pengguna}`. Diblokir → 403 | Flutter, Login |
 | `GET /api/akun/profil` 🔒 | data pemilik token | Flutter, saat dibuka ulang |
@@ -78,9 +80,30 @@ Alamat tambahan:
 | `POST /api/akun/pemesanan/{id}/ulasan` 🔒 | isi: rating (1–5), komentar (10–1000 huruf). Hanya pesanan **Selesai**, sekali per pesanan → ulasan **Disembunyikan** (menunggu admin) | Flutter, Tulis Ulasan |
 | `GET /api/destinasi/{id}/pelengkap` | `{ulasan: [status Tampil, terbaru dulu], aktivitas: [status Aktif], kuliner: [status Aktif]}` untuk satu destinasi | Flutter, halaman Detail Wisata |
 
-🔒 = butuh header `Authorization: Bearer <token>` (Laravel Sanctum, tabel
-`personal_access_tokens`). Daftar & masuk dibatasi **10 kali per menit** per
-alamat IP (lebih dari itu → 429).
+🔒 = butuh header `Authorization: Bearer <token>` **wisatawan** (Laravel Sanctum, tabel
+`personal_access_tokens`). Token admin ditolak di sini (403). Daftar & masuk dibatasi
+**10 kali per menit** per alamat IP (lebih dari itu → 429).
+
+### 2.1 Penguncian API (Tahap 7)
+
+| Kelompok | Alamat | Siapa |
+|---|---|---|
+| **Terbuka** | `GET /api/destinasi` (hanya Aktif), `GET /api/destinasi/{id}/pelengkap` (destinasi non-Aktif → 404), `GET /api/aktivitas` & `/kuliner` (Aktif), `GET /api/tips` (Terbit), `GET /api/ulasan` (Tampil, tanpa `pengguna_id`/`pemesanan_id`), `GET /api/pembayaran` (aktif), `GET /api/notifikasi` (tujuan "Semua pengguna") | siapa saja (Flutter) |
+| **Wisatawan** 🔒 | semua `/api/akun/...` kecuali daftar & masuk | token wisatawan |
+| **Admin Utama** 🛡️ | `GET /api/admin/semua` (semua tabel lengkap), `GET /api/admin/profil`, `POST /api/admin/keluar`, semua `POST`/`PUT`/`PATCH`/`DELETE` tabel, `GET /api/{tabel}/{id}`, dan **seluruh** `/api/pengguna`, `/api/pemesanan`, `/api/promo` | token admin |
+
+- `POST /api/admin/masuk` — isi: email, password → `{token, admin: {id, nama, email}}`.
+  Dibatasi **5 kali per menit**. Token admin berlaku **12 jam**.
+- Akun admin disimpan di tabel **`admin`** (terpisah dari `pengguna`), dibuat lewat
+  `php artisan admin:buat` (menanyakan email, nama, dan kata sandi secara tersembunyi).
+  Email yang sudah ada → perintah yang sama menawarkan ganti kata sandi (semua sesi lama dihapus).
+- Tanpa token → **401**. Token wisatawan di API admin → **403** "Khusus Admin Utama".
+  Penjaganya: middleware `admin` (`app/Http/Middleware/KhususAdmin.php`) dan `wisatawan`
+  (`KhususWisatawan.php`).
+- Halaman admin menyimpan token di `sessionStorage` (hanya tab itu). Kalau server menjawab
+  401/403, halaman kembali ke layar login.
+- Tes otomatis: `php artisan test --filter=KunciAdminTest` (database SQLite sementara,
+  Supabase tidak disentuh).
 
 Aturan akun (`AkunController`):
 - Kata sandi minimal 8 karakter, disimpan sebagai hash bcrypt (kolom `password`).
@@ -284,10 +307,10 @@ Keputusan yang masih terbuka:
 - Favorit untuk destinasi yang diubah admin menjadi Draf tetap tersimpan, tetapi tidak tampil di
   layar Favorit. Angka favorit di Profil tetap menghitungnya, jadi angkanya bisa lebih besar
   daripada jumlah kartu. Kalau destinasinya diaktifkan lagi, kartunya muncul kembali.
-- API tabel (`/api/pengguna`, `/api/pemesanan`, …) belum dikunci login admin:
-  siapa pun yang tahu alamatnya bisa mengubah data. Yang sudah dikunci token
-  baru `/api/akun/profil` dan `/api/akun/keluar`. Harus dikunci sebelum aplikasi
-  dipakai orang lain.
+- Admin belum punya fitur "lupa kata sandi" di halaman web. Kata sandi diganti lewat
+  `php artisan admin:buat` di komputer server.
+- Server masih memakai `http://` (bukan `https://`). Kalau nanti dipasang di internet,
+  wajib pakai HTTPS supaya kata sandi dan token tidak bisa diintip di jaringan.
 - Data di browser (pesanan, favorit, notifikasi, foto profil) dikelompokkan per
   **id pengguna**. Sarah (id 1) sama di data contoh dan Supabase, jadi datanya
   tetap. Akun lain yang dulu dibuat lokal (id ≥ 1000) tidak bisa login lagi:

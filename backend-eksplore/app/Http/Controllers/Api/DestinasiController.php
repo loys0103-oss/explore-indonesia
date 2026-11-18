@@ -13,7 +13,8 @@ class DestinasiController extends Controller
 {
     /**
      * GET /api/destinasi
-     * Menampilkan semua destinasi, urut dari id terkecil.
+     * TERBUKA (aplikasi Flutter): hanya destinasi berstatus Aktif, urut id.
+     * Admin melihat SEMUA destinasi (termasuk Draf/Nonaktif) lewat GET /api/admin/semua.
      * Ikut dikirim "jumlahUlasan" = banyaknya ulasan berstatus Tampil
      * (dihitung dari tabel ulasan, BUKAN kolom di tabel destinasi).
      */
@@ -28,6 +29,7 @@ class DestinasiController extends Controller
                     ->where('ulasan.status', 'Tampil'),
                 'jumlahUlasan'
             )
+            ->where('destinasi.status', 'Aktif')
             ->orderBy('id')
             ->get();
     }
@@ -39,16 +41,20 @@ class DestinasiController extends Controller
      * - ulasan    : hanya yang berstatus Tampil, terbaru di atas
      * - aktivitas : hanya yang berstatus Aktif
      * - kuliner   : hanya yang berstatus Aktif
+     * Destinasi yang tidak Aktif (Draf/Nonaktif) dijawab 404.
      * Dicocokkan lewat NAMA destinasi (sama seperti di admin).
      */
     public function pelengkap(Destinasi $destinasi)
     {
+        abort_if($destinasi->status !== 'Aktif', 404, 'Destinasi tidak ditemukan.');
+
         return response()->json([
             'ulasan' => Ulasan::where('destinasi', $destinasi->nama)
                 ->where('status', 'Tampil')
                 ->orderByDesc('tanggal')
                 ->orderByDesc('id')
-                ->get(),
+                ->get()
+                ->makeHidden(['pengguna_id', 'pemesanan_id']),
             'aktivitas' => Aktivitas::where('destinasi', $destinasi->nama)
                 ->where('status', 'Aktif')
                 ->orderBy('id')
