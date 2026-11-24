@@ -383,6 +383,9 @@ function gambarUlang(){
    2. FUNGSI BANTU
    ========================================================= */
 const rupiah = n => 'Rp ' + Number(n||0).toLocaleString('id-ID');
+// Urutan pesanan: TERBARU di atas = tanggal pesan terbaru dulu; kalau tanggalnya
+// sama (mis. beberapa pesanan hari ini), id terbesar (yang terakhir masuk) dulu.
+const urutPesananTerbaru = (a,b) => String(b.tglPesan||'').localeCompare(String(a.tglPesan||'')) || (b.id - a.id);
 const tanggal = s => { if(!s) return '-'; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}); };
 const aman = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const idBaru = daftar => daftar.reduce((m,x)=>Math.max(m,x.id),0)+1;
@@ -476,6 +479,7 @@ const MODUL = {
   pemesanan:{
     judul:'Pemesanan Tiket', sub:'Pantau dan konfirmasi pesanan tiket dari pengguna', label:'Pesanan',
     tanpaTambah:true, khusus:'pemesanan',
+    urut: urutPesananTerbaru,   // pesanan terbaru selalu di paling atas
     filter:{kunci:'status', pilihan:['Menunggu Pembayaran','Menunggu Konfirmasi','Dikonfirmasi','Selesai','Dibatalkan','Gagal']},
     kolom:[
       {judul:'Kode Booking', isi:d=>`<div class="tebal">${aman(d.kode)}</div><div class="kecil">${tanggal(d.tglPesan)}</div>`},
@@ -715,7 +719,7 @@ function gambarDashboard(){
     <div class="kartu">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Pemesanan Terbaru</h3><button class="tombol tombol-garis tombol-kecil" onclick="buka('pemesanan')">Lihat semua</button></div>
       <div class="bungkus-tabel" style="border:none"><table><thead><tr><th>Kode</th><th>Wisatawan</th><th>Destinasi</th><th>Total</th><th>Status</th></tr></thead><tbody>
-      ${[...p].sort((a,b)=>b.tglPesan.localeCompare(a.tglPesan)).slice(0,5).map(x=>`<tr style="cursor:pointer" onclick="detailPesanan(${x.id})"><td class="tebal">${aman(x.kode)}</td><td>${aman(x.nama)}</td><td>${aman(x.destinasi)}</td><td>${rupiah(x.total)}</td><td>${pil(x.status)}</td></tr>`).join('')}
+      ${[...p].sort(urutPesananTerbaru).slice(0,5).map(x=>`<tr style="cursor:pointer" onclick="detailPesanan(${x.id})"><td class="tebal">${aman(x.kode)}</td><td>${aman(x.nama)}</td><td>${aman(x.destinasi)}</td><td>${rupiah(x.total)}</td><td>${pil(x.status)}</td></tr>`).join('')}
       </tbody></table></div>
     </div>`;
 }
@@ -754,6 +758,9 @@ function gambarTabel(kunci){
     const cocokFilter = !nilaiFilter || d[m.filter.kunci]===nilaiFilter;
     return cocokCari && cocokFilter;
   });
+  // Diurutkan SETIAP kali tabel digambar (setelah cari/filter), jadi urutannya
+  // tetap benar walaupun status pesanan baru saja diubah atau data dimuat ulang.
+  if(m.urut) data.sort(m.urut);
   const baris = data.map(d=>`<tr>${m.kolom.map(k=>`<td>${k.isi(d)}</td>`).join('')}<td><div class="aksi">${tombolAksi(kunci,d)}</div></td></tr>`).join('');
   document.getElementById('tempatTabel').innerHTML = `
     <div class="bungkus-tabel"><table>

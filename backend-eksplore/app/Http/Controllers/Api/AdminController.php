@@ -47,7 +47,9 @@ class AdminController extends Controller
         $hasil = [];
 
         foreach (self::TABEL as $nama => $model) {
-            $hasil[$nama] = $model::orderBy('id')->get();
+            $hasil[$nama] = $nama === 'pemesanan'
+                ? PemesananController::urutTerbaru(Pemesanan::query())->get()   // terbaru di atas
+                : $model::orderBy('id')->get();
         }
 
         return response()->json($hasil);

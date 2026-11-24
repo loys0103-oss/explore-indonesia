@@ -17,11 +17,21 @@ class PemesananController extends Controller
 
     /**
      * GET /api/pemesanan
-     * Menampilkan semua pesanan, urut dari id terkecil.
+     * Menampilkan semua pesanan, TERBARU di atas (lihat urutTerbaru).
      */
     public function index()
     {
-        return Pemesanan::orderBy('id')->get();
+        return self::urutTerbaru(Pemesanan::query())->get();
+    }
+
+    /**
+     * Urutan pesanan terbaru dulu: tanggal pesan terbaru, lalu id terbesar
+     * (kalau tanggalnya sama). Dipakai juga oleh GET /api/admin/semua.
+     * Sama dengan urutPesananTerbaru di halaman admin.
+     */
+    public static function urutTerbaru($query)
+    {
+        return $query->orderByDesc('tglPesan')->orderByDesc('id');
     }
 
     /**
