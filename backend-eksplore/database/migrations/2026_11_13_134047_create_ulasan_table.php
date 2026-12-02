@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "ulasan".
- * Nama kolom sama persis dengan DATA_AWAL.ulasan di public/admin/index.html.
+ * Nama kolom sama persis dengan DATA_AWAL.ulasan di resources/admin/index.html.
  */
 return new class extends Migration
 {

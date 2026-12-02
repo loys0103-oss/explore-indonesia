@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel kuliner dengan data contoh yang sama
- * dengan DATA_AWAL.kuliner di public/admin/index.html.
+ * dengan DATA_AWAL.kuliner di resources/admin/index.html.
  * Jalankan SETELAH DestinasiSeeder: php artisan db:seed --class=KulinerSeeder
  */
 class KulinerSeeder extends Seeder

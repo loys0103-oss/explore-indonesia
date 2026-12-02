@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel notifikasi dengan data contoh yang sama
- * dengan DATA_AWAL.notifikasi di public/admin/index.html.
+ * dengan DATA_AWAL.notifikasi di resources/admin/index.html.
  * Jalankan: php artisan db:seed --class=NotifikasiSeeder
  */
 class NotifikasiSeeder extends Seeder

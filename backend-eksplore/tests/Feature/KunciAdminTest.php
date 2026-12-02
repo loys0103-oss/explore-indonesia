@@ -245,6 +245,13 @@ class KunciAdminTest extends TestCase
         }
         $this->assertSame('Aktif', DB::table('pengguna')->where('id', 1)->value('status'));
         $this->assertSame('Menunggu Konfirmasi', DB::table('pemesanan')->where('id', 1)->value('status'));
+
+        // Nomor data yang TIDAK ada pun tetap 403 (bukan 404), supaya wisatawan
+        // tidak bisa menebak nomor pesanan/pengguna mana yang ada.
+        foreach (['/api/pemesanan/999', '/api/pengguna/999', '/api/destinasi/999'] as $alamat) {
+            $this->app['auth']->forgetGuards();
+            $this->withToken($token)->getJson($alamat)->assertStatus(403, $alamat);
+        }
     }
 
     public function test_token_admin_ditolak_di_api_akun_wisatawan(): void

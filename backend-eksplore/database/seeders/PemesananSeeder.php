@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel pemesanan dengan data contoh yang sama
- * dengan DATA_AWAL.pemesanan di public/admin/index.html.
+ * dengan DATA_AWAL.pemesanan di resources/admin/index.html.
  * Jalankan SETELAH DestinasiSeeder: php artisan db:seed --class=PemesananSeeder
  */
 class PemesananSeeder extends Seeder

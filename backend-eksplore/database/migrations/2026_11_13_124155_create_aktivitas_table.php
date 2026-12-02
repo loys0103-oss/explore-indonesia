@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "aktivitas".
- * Nama kolom sama persis dengan DATA_AWAL.aktivitas di public/admin/index.html.
+ * Nama kolom sama persis dengan DATA_AWAL.aktivitas di resources/admin/index.html.
  */
 return new class extends Migration
 {

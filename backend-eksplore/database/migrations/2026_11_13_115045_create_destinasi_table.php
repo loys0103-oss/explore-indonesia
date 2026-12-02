@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "destinasi".
- * Nama kolom sama persis dengan DATA_AWAL.destinasi di public/admin/index.html.
+ * Nama kolom sama persis dengan DATA_AWAL.destinasi di resources/admin/index.html.
  */
 return new class extends Migration
 {

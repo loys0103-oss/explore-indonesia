@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel destinasi.
- * - Kolom dasar sama dengan DATA_AWAL.destinasi di public/admin/index.html.
+ * - Kolom dasar sama dengan DATA_AWAL.destinasi di resources/admin/index.html.
  * - Kolom tambahan (ringkasan, jamBuka, latitude, longitude, label, subkategori,
  *   foto) diambil dari data contoh aplikasi Flutter
  *   (explore-indonesia/lib/data/data_contoh.dart).

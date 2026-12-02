@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel promo dengan data contoh yang sama
- * dengan DATA_AWAL.promo di public/admin/index.html.
+ * dengan DATA_AWAL.promo di resources/admin/index.html.
  * Jalankan: php artisan db:seed --class=PromoSeeder
  */
 class PromoSeeder extends Seeder

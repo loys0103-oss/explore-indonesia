@@ -5,7 +5,7 @@
 > Dokumen versi sebelumnya berisi *rancangan* tabel berbahasa Inggris
 > (`destinations`, `bookings`, …). Rancangan itu **tidak dipakai**: tabel
 > yang benar-benar dibuat mengikuti data admin (`DATA_AWAL` di
-> `backend-eksplore/public/admin/index.html`), lihat §2.
+> `backend-eksplore/resources/admin/index.html`), lihat §2.
 
 Daftar isi
 
@@ -25,7 +25,7 @@ Daftar isi
 ```
                  ┌──────────────────────────────┐
  Admin web  ───► │  Laravel (backend-eksplore)  │ ───► Supabase (PostgreSQL)
- (public/admin)  │  http://127.0.0.1:8000/api   │      schema "laravel"
+ (/admin)        │  http://127.0.0.1:8000/api   │      schema "laravel"
  Flutter    ───► │                              │
  (Chrome)        └──────────────────────────────┘
 ```
@@ -104,6 +104,26 @@ Alamat tambahan:
   401/403, halaman kembali ke layar login.
 - Tes otomatis: `php artisan test --filter=KunciAdminTest` (database SQLite sementara,
   Supabase tidak disentuh).
+
+### 2.2 Dibuka dari HP, admin hanya dari laptop server
+
+- Flutter: `ApiClient.alamatDasar` otomatis = `http://<host yang membuka aplikasi>:8000/api`
+  (`Uri.base.host`). Laptop `localhost:8080` → `localhost:8000`; HP `192.168.1.5:8080` →
+  `192.168.1.5:8000`. `--dart-define=API_URL=...` tetap bisa dipakai untuk mengganti manual.
+- File admin dipindah ke **`backend-eksplore/resources/admin/index.html`** (bukan `public/`),
+  karena file di `public/` dikirim langsung tanpa Laravel. Disajikan oleh `routes/web.php`
+  di `/admin` dan `/admin/index.html` (alamat lama tetap jalan).
+- Penjaga `server` (`app/Http/Middleware/HanyaDariServer.php`): halaman admin, `POST /api/admin/masuk`,
+  dan semua API admin hanya dari `127.0.0.1` / `::1` (dicek dari `REMOTE_ADDR`, header
+  `X-Forwarded-For` diabaikan). Perangkat lain → **403** "Halaman admin hanya bisa dibuka dari
+  komputer server." Penjaga ini berjalan sebelum token dan sebelum data dicari.
+  Di laptop pun, admin harus dibuka lewat `localhost`/`127.0.0.1`, bukan lewat IP Wi-Fi laptop.
+- CORS (`config/cors.php`): hanya `localhost`, `127.0.0.1`, `[::1]`, dan alamat jaringan lokal
+  (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`), port berapa pun.
+- Menjalankan untuk HP: `php artisan serve --host=0.0.0.0 --port=8000` dan
+  `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080`, lalu buka
+  `http://<IP laptop>:8080` di HP.
+- Tes: `php artisan test --filter=AksesDariServerTest`, `flutter test test/alamat_api_test.dart`.
 
 Aturan akun (`AkunController`):
 - Kata sandi minimal 8 karakter, disimpan sebagai hash bcrypt (kolom `password`).

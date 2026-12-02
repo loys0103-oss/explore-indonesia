@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Login Admin Utama untuk halaman public/admin/index.html (Tahap 7).
+ * Login Admin Utama untuk halaman resources/admin/index.html (Tahap 7).
  *
  * Cara kerjanya sama dengan login wisatawan (AkunController):
  * login berhasil -> server memberi token -> halaman admin mengirim token itu

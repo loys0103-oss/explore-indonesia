@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel pembayaran dengan data contoh yang sama
- * dengan DATA_AWAL.pembayaran di public/admin/index.html.
+ * dengan DATA_AWAL.pembayaran di resources/admin/index.html.
  * Jalankan: php artisan db:seed --class=PembayaranSeeder
  */
 class PembayaranSeeder extends Seeder

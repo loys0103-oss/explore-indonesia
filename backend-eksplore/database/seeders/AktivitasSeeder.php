@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel aktivitas dengan data contoh yang sama
- * dengan DATA_AWAL.aktivitas di public/admin/index.html.
+ * dengan DATA_AWAL.aktivitas di resources/admin/index.html.
  * Jalankan SETELAH DestinasiSeeder: php artisan db:seed --class=AktivitasSeeder
  */
 class AktivitasSeeder extends Seeder

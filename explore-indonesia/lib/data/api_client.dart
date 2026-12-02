@@ -27,17 +27,39 @@ class ApiException implements Exception {
 /// jawabannya. Semua repository memakai kurir yang sama, jadi alamat server
 /// dan cara menangani error cukup diatur di satu tempat.
 ///
-/// Alamat server bawaan: http://127.0.0.1:8000/api
-/// (sama dengan `php artisan serve`). Bisa diganti saat menjalankan aplikasi:
+/// Alamat server OTOMATIS mengikuti alamat yang sedang membuka aplikasi,
+/// dengan port 8000 (port `php artisan serve`):
+/// - dibuka di laptop  http://localhost:8080     -> API http://localhost:8000/api
+/// - dibuka di HP      http://192.168.1.5:8080   -> API http://192.168.1.5:8000/api
+/// Jadi alamat IP laptop tidak perlu ditulis di kode.
+///
+/// Masih bisa diganti manual saat menjalankan aplikasi:
 ///   flutter run -d chrome --dart-define=API_URL=http://alamat-lain/api
 class ApiClient {
   ApiClient._();
 
+  /// Port Laravel (`php artisan serve --port=8000`).
+  static const portServer = 8000;
+
+  /// Alamat dari `--dart-define=API_URL=...` (kosong = otomatis).
+  static const _alamatManual = String.fromEnvironment('API_URL');
+
   /// Alamat dasar API (tanpa garis miring di akhir).
-  static const alamatDasar = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://127.0.0.1:8000/api',
-  );
+  static String get alamatDasar =>
+      _alamatManual.isNotEmpty ? _alamatManual : alamatOtomatis(Uri.base);
+
+  /// Alamat API untuk [halaman] = alamat yang sedang membuka aplikasi
+  /// (di web: `Uri.base`, mis. http://192.168.1.5:8080/#/beranda).
+  /// Kalau tidak ada host-nya (mis. saat tes, bukan di browser), dipakai
+  /// 127.0.0.1 seperti sebelumnya.
+  static String alamatOtomatis(Uri halaman) {
+    var host = halaman.host;
+    if (host.isEmpty) host = '127.0.0.1';
+    // Alamat IPv6 (mis. ::1) harus ditulis di dalam kurung siku.
+    if (host.contains(':')) host = '[$host]';
+    // Selalu http, karena `php artisan serve` tidak memakai https.
+    return 'http://$host:$portServer/api';
+  }
 
   /// Batas waktu menunggu jawaban server.
   static const batasWaktu = Duration(seconds: 20);

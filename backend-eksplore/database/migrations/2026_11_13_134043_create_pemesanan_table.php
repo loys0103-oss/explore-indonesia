@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "pemesanan" (pesanan tiket).
- * Nama kolom sama persis dengan DATA_AWAL.pemesanan di public/admin/index.html,
+ * Nama kolom sama persis dengan DATA_AWAL.pemesanan di resources/admin/index.html,
  * termasuk huruf besar di "tglPesan" dan "tglKunjung".
  */
 return new class extends Migration

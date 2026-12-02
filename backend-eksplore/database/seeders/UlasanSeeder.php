@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel ulasan dengan data contoh yang sama
- * dengan DATA_AWAL.ulasan di public/admin/index.html.
+ * dengan DATA_AWAL.ulasan di resources/admin/index.html.
  * Jalankan SETELAH DestinasiSeeder: php artisan db:seed --class=UlasanSeeder
  */
 class UlasanSeeder extends Seeder

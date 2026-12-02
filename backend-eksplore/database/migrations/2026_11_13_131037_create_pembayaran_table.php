@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "pembayaran" (metode pembayaran).
- * Nama kolom sama persis dengan DATA_AWAL.pembayaran di public/admin/index.html.
+ * Nama kolom sama persis dengan DATA_AWAL.pembayaran di resources/admin/index.html.
  */
 return new class extends Migration
 {

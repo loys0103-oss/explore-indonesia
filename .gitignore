@@ -7,3 +7,6 @@
 # File sistem / editor
 .DS_Store
 Thumbs.db
+
+# Backup lokal Admin Dashboard
+/admin-index-public-backup.html

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "pengguna" (wisatawan pengguna aplikasi).
- * Nama kolom sama persis dengan DATA_AWAL.pengguna di public/admin/index.html.
+ * Nama kolom sama persis dengan DATA_AWAL.pengguna di resources/admin/index.html.
  * Belum ada kolom password: login wisatawan dibuat nanti di tahap Flutter.
  */
 return new class extends Migration

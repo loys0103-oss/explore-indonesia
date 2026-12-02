@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "kuliner".
- * Nama kolom sama persis dengan DATA_AWAL.kuliner di public/admin/index.html,
+ * Nama kolom sama persis dengan DATA_AWAL.kuliner di resources/admin/index.html,
  * termasuk huruf besar di "hargaRata" dan "jamBuka".
  */
 return new class extends Migration

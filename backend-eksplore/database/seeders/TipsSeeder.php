@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel tips dengan data contoh yang sama
- * dengan DATA_AWAL.tips di public/admin/index.html.
+ * dengan DATA_AWAL.tips di resources/admin/index.html.
  * Jalankan: php artisan db:seed --class=TipsSeeder
  */
 class TipsSeeder extends Seeder

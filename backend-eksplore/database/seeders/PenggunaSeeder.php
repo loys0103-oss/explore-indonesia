@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Mengisi tabel pengguna dengan data contoh yang sama
- * dengan DATA_AWAL.pengguna di public/admin/index.html.
+ * dengan DATA_AWAL.pengguna di resources/admin/index.html.
  * Jalankan: php artisan db:seed --class=PenggunaSeeder
  */
 class PenggunaSeeder extends Seeder

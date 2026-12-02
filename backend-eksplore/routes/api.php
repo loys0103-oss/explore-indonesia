@@ -59,14 +59,17 @@ Route::prefix('akun')->group(function () {
 });
 
 // =====================================================================
-// 2. ADMIN UTAMA (halaman public/admin/index.html) — Tahap 7.
+// 2. ADMIN UTAMA (halaman resources/admin/index.html) — Tahap 7.
 // Masuk dibatasi 5 kali per menit supaya kata sandi tidak bisa ditebak.
 // Semua rute lain di grup ini butuh token ADMIN: "auth:sanctum" menolak
 // permintaan tanpa token (401), lalu "admin" menolak token wisatawan (403).
+// Penjaga "server" diperiksa PALING DULU: semua API admin (termasuk masuk)
+// hanya boleh dipakai dari laptop server (127.0.0.1 / localhost). Dari HP
+// atau perangkat lain -> 403 "Halaman admin hanya bisa dibuka dari komputer server."
 // =====================================================================
-Route::post('admin/masuk', [AdminAuthController::class, 'masuk'])->middleware('throttle:5,1');
+Route::post('admin/masuk', [AdminAuthController::class, 'masuk'])->middleware(['server', 'throttle:5,1']);
 
-Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+Route::middleware(['server', 'auth:sanctum', 'admin'])->group(function () {
     Route::get('admin/profil', [AdminAuthController::class, 'profil']);
     Route::post('admin/keluar', [AdminAuthController::class, 'keluar']);
 

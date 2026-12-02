@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat tabel "tips".
- * Nama kolom sama persis dengan DATA_AWAL.tips di public/admin/index.html.
+ * Nama kolom sama persis dengan DATA_AWAL.tips di resources/admin/index.html.
  */
 return new class extends Migration
 {

@@ -9,7 +9,7 @@ melihat info destinasi, dan memesan tiket online.
 - explore-indonesia/Design/   → gambar desain Figma aplikasi pengguna
 - backend-eksplore/           → Laravel, SATU backend (API) untuk Flutter dan admin web
 - Database: Supabase (PostgreSQL), schema `laravel`
-- Admin web: backend-eksplore/public/admin/index.html
+- Admin web: backend-eksplore/resources/admin/index.html
 - Hanya ada satu jenis admin: Admin Utama
 
 ## Aturan kerja

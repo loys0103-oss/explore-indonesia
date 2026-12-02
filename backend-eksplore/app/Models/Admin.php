@@ -6,7 +6,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Akun Admin Utama (halaman public/admin/index.html).
+ * Akun Admin Utama (halaman resources/admin/index.html).
  *
  * Login lewat POST /api/admin/masuk dan mendapat token Sanctum, sama seperti
  * wisatawan. Bedanya: middleware "admin" hanya menerima token milik model
