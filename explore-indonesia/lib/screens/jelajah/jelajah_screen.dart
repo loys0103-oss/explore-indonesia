@@ -17,6 +17,7 @@ import '../../widgets/chip_pilihan.dart';
 import '../../widgets/kartu_wisata_lebar.dart';
 import '../../widgets/keadaan_kosong.dart';
 import '../../widgets/kotak_pencarian.dart';
+import '../bandingkan/bandingkan_destinasi_screen.dart';
 import 'widgets/bagian_kuliner.dart';
 import 'widgets/lembar_filter.dart';
 import '../../utils/bahasa.dart';
@@ -62,6 +63,40 @@ class _JelajahScreenState extends State<JelajahScreen> {
   List<Kategori> _subkategori = [];
   Map<int, Kategori> _petaKategori = {};
   List<String> _daftarLokasi = [];
+
+  // Pilihan berdasarkan id, tetap ada saat pencarian/kategori berubah.
+  final _pilihanBandingkan = <int, Wisata>{};
+  bool _modeBandingkan = false;
+
+  void _ubahPilihanBandingkan(Wisata wisata) {
+    setState(() {
+      if (_pilihanBandingkan.containsKey(wisata.id)) {
+        _pilihanBandingkan.remove(wisata.id);
+      } else if (_pilihanBandingkan.length < 2) {
+        _pilihanBandingkan[wisata.id] = wisata;
+      }
+    });
+  }
+
+  void _selesaiBandingkan() {
+    setState(() {
+      _modeBandingkan = false;
+      _pilihanBandingkan.clear();
+    });
+  }
+
+  void _bukaPerbandingan() {
+    if (_pilihanBandingkan.length != 2) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BandingkanDestinasiScreen(
+          destinasi: List.unmodifiable(_pilihanBandingkan.values),
+          kategori: Map.unmodifiable(_petaKategori),
+          onBukaWisata: widget.onBukaWisata,
+        ),
+      ),
+    );
+  }
 
   List<Wisata> _hasil = [];
   bool _memuat = true;
@@ -202,7 +237,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
     // CustomScrollView: judul, pencarian, pilihan, dan daftar kartu
     // digulir bersama sebagai satu halaman.
-    return CustomScrollView(
+    final daftar = CustomScrollView(
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(tepi, 4, tepi, 0),
@@ -222,6 +257,18 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 style: AppTeks.jakarta(13.5, warna: AppColors.teks),
               ),
               const SizedBox(height: 14),
+
+              if (!_modeBandingkan && !_kulinerDipilih) ...[
+                OutlinedButton.icon(
+                  key: const ValueKey('mulai-bandingkan'),
+                  onPressed: () => setState(() => _modeBandingkan = true),
+                  icon: const Icon(Icons.compare_arrows_rounded),
+                  label: Text(
+                    tr('Bandingkan Destinasi', 'Compare Destinations'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
 
               // ---- Pencarian ----
               KotakPencarian(
@@ -334,7 +381,90 @@ class _JelajahScreenState extends State<JelajahScreen> {
         ..._isi(tepi),
       ],
     );
+    return Column(
+      children: [
+        Expanded(child: daftar),
+        if (_modeBandingkan) _bilahBandingkan(),
+      ],
+    );
   }
+
+  Widget _bilahBandingkan() => Container(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+    decoration: const BoxDecoration(
+      color: AppColors.putih,
+      border: Border(top: BorderSide(color: AppColors.garis)),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  tr(
+                    '${_pilihanBandingkan.length}/2 destinasi dipilih',
+                    '${_pilihanBandingkan.length}/2 destinations selected',
+                  ),
+                  style: AppTeks.subjudul,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const ValueKey('batal-bandingkan'),
+              onPressed: _selesaiBandingkan,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: Text(tr('Batal', 'Cancel')),
+            ),
+          ],
+        ),
+        if (_pilihanBandingkan.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final w in _pilihanBandingkan.values)
+                InputChip(
+                  selected: true,
+                  onSelected: (_) => _ubahPilihanBandingkan(w),
+                  label: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 120),
+                    child: Text(w.nama, overflow: TextOverflow.ellipsis),
+                  ),
+                  onDeleted: () => _ubahPilihanBandingkan(w),
+                  deleteButtonTooltipMessage: tr(
+                    'Hapus ${w.nama}',
+                    'Remove ${w.nama}',
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        Text(
+          _pilihanBandingkan.length == 2
+              ? tr(
+                  'Hapus satu pilihan jika ingin mengganti destinasi.',
+                  'Remove a selection to choose another destination.',
+                )
+              : tr(
+                  'Centang dua destinasi pada daftar untuk membandingkan.',
+                  'Select two destinations from the list to compare.',
+                ),
+          style: AppTeks.jakarta(12),
+        ),
+        const SizedBox(height: 8),
+        ElevatedButton.icon(
+          key: const ValueKey('lihat-perbandingan'),
+          onPressed: _pilihanBandingkan.length == 2 ? _bukaPerbandingan : null,
+          icon: const Icon(Icons.compare_arrows_rounded),
+          label: Text(tr('Lihat Perbandingan', 'View Comparison')),
+        ),
+      ],
+    ),
+  );
 
   /// Bagian daftar hasil (berupa beberapa "sliver").
   List<Widget> _isi(double tepi) {
@@ -446,12 +576,32 @@ class _JelajahScreenState extends State<JelajahScreen> {
             separatorBuilder: (_, _) => const SizedBox(height: 16),
             itemBuilder: (context, i) {
               final w = _hasil[i];
-              return KartuWisataLebar(
-                wisata: w,
-                namaKategori: namaKategoriWisata(w, _petaKategori),
-                favorit: favorit.apakahFavorit(w.id),
-                onTap: () => widget.onBukaWisata(w),
-                onFavorit: () => widget.onFavorit(w),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_modeBandingkan)
+                    CheckboxListTile(
+                      key: ValueKey('pilih-bandingkan-${w.id}'),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        tr('Bandingkan ${w.nama}', 'Compare ${w.nama}'),
+                      ),
+                      value: _pilihanBandingkan.containsKey(w.id),
+                      onChanged:
+                          _pilihanBandingkan.containsKey(w.id) ||
+                              _pilihanBandingkan.length < 2
+                          ? (_) => _ubahPilihanBandingkan(w)
+                          : null,
+                    ),
+                  KartuWisataLebar(
+                    wisata: w,
+                    namaKategori: namaKategoriWisata(w, _petaKategori),
+                    favorit: favorit.apakahFavorit(w.id),
+                    onTap: () => widget.onBukaWisata(w),
+                    onFavorit: () => widget.onFavorit(w),
+                  ),
+                ],
               );
             },
           ),

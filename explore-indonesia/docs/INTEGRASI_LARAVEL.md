@@ -356,3 +356,21 @@ flutter run -d chrome --dart-define=API_URL=http://127.0.0.1:8001/api
 flutter analyze
 flutter test
 ```
+
+## 9. Bandingkan Destinasi
+
+- Buka tab Jelajah, lalu tekan **Bandingkan Destinasi**.
+- Centang tepat dua destinasi pada daftar. Pilihan tetap tersimpan saat pencarian atau filter berubah.
+- Tekan **Lihat Perbandingan** untuk melihat foto, harga tiket per orang, lokasi, kategori, rating, jumlah ulasan, jam buka, alamat, dan ringkasan berdampingan.
+- Harga yang lebih rendah ditandai dengan teks; harga yang sama tidak diberi penanda pemenang.
+- **Lihat Detail** membuka halaman destinasi yang sudah ada, sehingga pemesanan tetap mengikuti alur semula.
+- Hapus pilihan lewat tombol silang atau centang; **Batal** mengosongkan pilihan. Pilihan tidak disimpan setelah halaman dibuat ulang atau browser di-refresh.
+- Informasi kosong ditampilkan sebagai **Belum tersedia**. Perbandingan memakai data saat destinasi dipilih; harga terbaru diperiksa kembali di detail dan saat memesan.
+- Kategori Kuliner berisi makanan khas, sehingga tidak menyediakan pilihan perbandingan destinasi.
+- Tidak menambah tabel, endpoint API, atau paket baru. Bahasa Indonesia/English dan mata uang mengikuti preferensi aplikasi.
+
+Tes fitur dan regresi Jelajah:
+
+```bash
+flutter test test/bandingkan_destinasi_test.dart test/beranda_jelajah_test.dart
+```
