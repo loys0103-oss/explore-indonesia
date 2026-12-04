@@ -6,6 +6,7 @@ import '../../data/notifikasi_repository.dart';
 import '../../data/pemesanan_repository.dart';
 import '../../data/pesanan_server_repository.dart';
 import '../../data/preferensi_repository.dart';
+import '../../data/rencana_repository.dart';
 import '../../models/status.dart';
 import '../../rute.dart';
 import '../../theme/app_colors.dart';
@@ -67,6 +68,7 @@ class ProfilScreen extends StatelessWidget {
         favorit,
         notif,
         pref,
+        RencanaRepository.instance,
       ]),
       builder: (context, _) {
         final p = auth.penggunaAktif;
@@ -185,6 +187,15 @@ class ProfilScreen extends StatelessWidget {
                       '$jumlahFavorit items',
                     ),
                     onTap: () => onPindahTab(UtamaScreen.tabFavorit),
+                  ),
+                  _ItemMenu(
+                    ikon: Icons.luggage_outlined,
+                    judul: tr('Rencana Perjalanan', 'Trip Plans'),
+                    keterangan: tr(
+                      '${RencanaRepository.instance.daftar.length} rencana',
+                      '${RencanaRepository.instance.daftar.length} plans',
+                    ),
+                    onTap: () => Navigator.pushNamed(context, Rute.rencana),
                   ),
                 ],
               ),
