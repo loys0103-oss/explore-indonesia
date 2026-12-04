@@ -8,6 +8,7 @@ import '../../data/wisata_repository.dart';
 import '../../models/aktivitas.dart';
 import '../../models/detail_wisata.dart';
 import '../../models/fasilitas.dart';
+import '../../models/rencana_perjalanan.dart';
 import '../../models/ulasan.dart';
 import '../../rute.dart';
 import '../../theme/app_colors.dart';
@@ -26,6 +27,7 @@ import '../../widgets/tombol_favorit.dart';
 import 'widgets/galeri_foto.dart';
 import 'widgets/kartu_kuliner.dart';
 import 'widgets/peta_lokasi.dart';
+import '../rencana/widgets/lembar_tambah_rencana.dart';
 import '../../utils/bahasa.dart';
 import '../../widgets/catatan_bahasa_asli.dart';
 
@@ -88,6 +90,34 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
       // Belum masuk -> buka halaman Login.
       if (e.perluMasuk) Navigator.pushNamed(context, Rute.login);
     }
+  }
+
+  /// "Tambah ke Rencana": masukkan destinasi ini ke rencana perjalanan.
+  /// Rencana disimpan per akun, jadi harus masuk dulu.
+  void _tambahKeRencana(DetailWisata d, int hargaTiket) {
+    if (!AuthRepository.instance.sudahMasuk) {
+      tampilkanPesan(
+        context,
+        tr(
+          'Masuk ke akunmu dulu untuk menyusun rencana perjalanan.',
+          'Please log in first to plan a trip.',
+        ),
+        gagal: true,
+      );
+      Navigator.pushNamed(context, Rute.login);
+      return;
+    }
+    final w = d.wisata;
+    tampilkanLembarTambahRencana(
+      context,
+      ItemRencana(
+        wisataId: w.id,
+        nama: w.nama,
+        lokasi: w.lokasi,
+        fotoUtama: w.fotoUtama,
+        hargaTiket: hargaTiket,
+      ),
+    );
   }
 
   /// "Pesan Tiket". Mode server butuh login (pesanan disimpan per akun).
@@ -316,6 +346,15 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+
+                // ---- Tambah ke Rencana Perjalanan ----
+                OutlinedButton.icon(
+                  key: const ValueKey('tambah-ke-rencana'),
+                  onPressed: () => _tambahKeRencana(d, hargaTiket),
+                  icon: const Icon(Icons.luggage_outlined),
+                  label: Text(tr('Tambah ke Rencana', 'Add to Plan')),
                 ),
                 const SizedBox(height: 24),
 
