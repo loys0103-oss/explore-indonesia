@@ -10,11 +10,14 @@ use App\Http\Controllers\Api\KulinerController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PembayaranController;
 use App\Http\Controllers\Api\PemesananController;
+use App\Http\Controllers\Api\PengeluaranController;
 use App\Http\Controllers\Api\PenggunaController;
 use App\Http\Controllers\Api\PesananSayaController;
 use App\Http\Controllers\Api\PromoController;
+use App\Http\Controllers\Api\RencanaController;
 use App\Http\Controllers\Api\TipsController;
 use App\Http\Controllers\Api\UlasanController;
+use App\Http\Controllers\Api\UsulanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -55,6 +58,36 @@ Route::prefix('akun')->group(function () {
         Route::post('pemesanan/{id}/bayar', [PesananSayaController::class, 'bayar'])->whereNumber('id');
         Route::get('pemesanan/{id}/etiket', [PesananSayaController::class, 'etiket'])->whereNumber('id');
         Route::post('pemesanan/{id}/ulasan', [PesananSayaController::class, 'ulas'])->whereNumber('id');
+
+        // Rencana Liburan Bersama (Langkah 2: grup & undangan).
+        Route::get('rencana', [RencanaController::class, 'index']);
+        Route::post('rencana', [RencanaController::class, 'store']);
+        Route::get('rencana/{id}', [RencanaController::class, 'show'])->whereNumber('id');
+        Route::put('rencana/{id}', [RencanaController::class, 'update'])->whereNumber('id');
+        Route::delete('rencana/{id}', [RencanaController::class, 'destroy'])->whereNumber('id');
+        Route::post('rencana/{id}/keluar', [RencanaController::class, 'keluar'])->whereNumber('id');
+        // Rencana Liburan Bersama (Langkah 3: usulan destinasi & voting).
+        Route::get('rencana/{id}/usulan', [UsulanController::class, 'index'])->whereNumber('id');
+        Route::post('rencana/{id}/usulan', [UsulanController::class, 'store'])->whereNumber('id');
+        Route::delete('rencana/{id}/usulan/{usulanId}', [UsulanController::class, 'destroy'])
+            ->whereNumber(['id', 'usulanId']);
+        Route::post('rencana/{id}/usulan/{usulanId}/suara', [UsulanController::class, 'pilih'])
+            ->whereNumber(['id', 'usulanId']);
+        Route::delete('rencana/{id}/usulan/{usulanId}/suara', [UsulanController::class, 'batalPilih'])
+            ->whereNumber(['id', 'usulanId']);
+        // Rencana Liburan Bersama (Langkah 4: pengeluaran & pembagian biaya).
+        Route::get('rencana/{id}/pengeluaran', [PengeluaranController::class, 'index'])->whereNumber('id');
+        Route::post('rencana/{id}/pengeluaran', [PengeluaranController::class, 'store'])->whereNumber('id');
+        Route::put('rencana/{id}/pengeluaran/{pengeluaranId}', [PengeluaranController::class, 'update'])
+            ->whereNumber(['id', 'pengeluaranId']);
+        Route::delete('rencana/{id}/pengeluaran/{pengeluaranId}', [PengeluaranController::class, 'destroy'])
+            ->whereNumber(['id', 'pengeluaranId']);
+        // Undangan dibatasi 20 kali per menit, supaya kode tidak bisa ditebak
+        // dengan mencoba berkali-kali.
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::get('rencana/undangan/{kode}', [RencanaController::class, 'lihatUndangan']);
+            Route::post('rencana/gabung', [RencanaController::class, 'gabung']);
+        });
     });
 });
 

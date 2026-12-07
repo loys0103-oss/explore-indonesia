@@ -63,6 +63,7 @@ class ExploreIndonesiaApp extends StatelessWidget {
       initialRoute: Rute.splash,
       routes: Rute.semua,
       onGenerateInitialRoutes: Rute.ruteAwal,
+      onGenerateRoute: Rute.buatRute, // tautan undangan /gabung/KODE
     );
   }
 }
