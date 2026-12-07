@@ -141,6 +141,8 @@ class DestinasiController extends Controller
             'subkategori' => ['sometimes', 'nullable', 'in:Gunung,Air Terjun,Danau,Hutan,Bukit'],
             // Hanya nama file gambar (tanpa folder), mis. 'bromo.jpg'.
             'foto' => ['sometimes', 'nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp)$/i'],
+            // Kontak pengelola destinasi (telepon/WhatsApp/email), boleh kosong.
+            'kontak' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }
 }

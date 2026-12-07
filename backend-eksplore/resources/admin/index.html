@@ -435,7 +435,9 @@ const MODUL = {
       {kunci:'longitude', label:'Longitude', tipe:'number', langkah:'any', min:-180, maks:180, bolehKosong:true, setengah:true, petunjuk:'mis. 112.9530'},
       {kunci:'label', label:'Label (pisahkan dengan koma)', tipe:'text', petunjuk:'mis. Gunung, Petualangan',
         keData:v=>v.split(',').map(s=>s.trim()).filter(Boolean), keForm:v=>(v||[]).join(', ')},
-      {kunci:'foto', label:'Nama file foto (di assets Flutter)', tipe:'text', petunjuk:'mis. bromo.jpg', keData:v=>v.trim()||null}
+      {kunci:'foto', label:'Nama file foto (di assets Flutter)', tipe:'text', petunjuk:'mis. bromo.jpg', keData:v=>v.trim()||null},
+      // Dipakai Mode Perjalanan Offline di aplikasi (boleh kosong).
+      {kunci:'kontak', label:'Kontak Pengelola', tipe:'text', petunjuk:'mis. +62 812-3456-7890 (Balai TN Bromo)', keData:v=>v.trim()||null}
     ]
   },
   aktivitas:{

@@ -18,6 +18,8 @@ class Destinasi extends Model
         'status', 'populer', 'deskripsi', 'alamat',
         // Kolom tambahan untuk aplikasi Flutter:
         'ringkasan', 'jamBuka', 'latitude', 'longitude', 'label', 'subkategori', 'foto',
+        // Kontak pengelola (Mode Perjalanan Offline):
+        'kontak',
     ];
 
     // Supaya JSON yang dikirim bentuknya sama dengan DATA_AWAL:

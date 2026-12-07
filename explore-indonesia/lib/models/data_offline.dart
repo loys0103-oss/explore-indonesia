@@ -78,6 +78,7 @@ class DestinasiOffline {
     required this.rencana,
     required this.diunduhPada,
     required this.diperbaruiPada,
+    this.kontak = '',
   });
 
   final int id;
@@ -90,6 +91,9 @@ class DestinasiOffline {
   final double longitude;
   final String fotoUtama;
   final String namaKategori;
+
+  /// Kontak pengelola dari server (kolom `kontak`). Kosong = belum diisi admin.
+  final String kontak;
 
   /// Pesanan pengguna untuk destinasi ini (kosong = belum ada rencana).
   final List<RencanaOffline> rencana;
@@ -121,6 +125,7 @@ class DestinasiOffline {
     rencana: rencana,
     diunduhPada: diunduhPada,
     diperbaruiPada: diperbaruiPada,
+    kontak: w.kontak,
   );
 
   factory DestinasiOffline.fromJson(Map<String, dynamic> json) =>
@@ -141,6 +146,7 @@ class DestinasiOffline {
         ],
         diunduhPada: keTanggal(json['diunduhPada']),
         diperbaruiPada: keTanggal(json['diperbaruiPada']),
+        kontak: json['kontak'] as String? ?? '',
       );
 
   Map<String, dynamic> toJson() => {
@@ -154,6 +160,7 @@ class DestinasiOffline {
     'longitude': longitude,
     'fotoUtama': fotoUtama,
     'namaKategori': namaKategori,
+    'kontak': kontak,
     'rencana': [for (final r in rencana) r.toJson()],
     'diunduhPada': diunduhPada.toIso8601String(),
     'diperbaruiPada': diperbaruiPada.toIso8601String(),

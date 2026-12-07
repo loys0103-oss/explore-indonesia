@@ -8,8 +8,11 @@ import 'package:explore_indonesia/data/auth_repository.dart';
 import 'package:explore_indonesia/data/offline_repository.dart';
 import 'package:explore_indonesia/data/penyimpanan_lokal.dart';
 import 'package:explore_indonesia/data/pesanan_server_repository.dart';
+import 'package:explore_indonesia/data/rencana_repository.dart';
 import 'package:explore_indonesia/data/status_koneksi.dart';
+import 'package:explore_indonesia/models/data_offline.dart';
 import 'package:explore_indonesia/models/pesanan_server.dart';
+import 'package:explore_indonesia/models/wisata.dart';
 import 'package:explore_indonesia/rute.dart';
 import 'package:explore_indonesia/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -284,11 +287,11 @@ void main() {
     expect(find.text('Informasi Offline'), findsOneWidget);
     expect(find.text('Jam Operasional'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Rencana Perjalanan'),
+      find.text('Pesanan Kunjungan'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Rencana Perjalanan'), findsOneWidget);
+    expect(find.text('Pesanan Kunjungan'), findsOneWidget);
     expect(find.textContaining('#EXP-2026-000042'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -308,5 +311,133 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('#EXP-2026-000041'), findsOneWidget);
     expect(find.text('Berlaku'), findsOneWidget);
+  });
+
+  // ---------------- Kontak pengelola ----------------
+
+  test('kontak pengelola: dibaca dari API dan ikut disimpan offline', () {
+    final w = Wisata.dariDestinasiApi(
+      {
+        'id': idBromo,
+        'nama': 'TN Bromo Tengger Semeru',
+        'kategori': 'Alam',
+        'kontak': ' +62 812-3456-7890 (Balai TN Bromo) ',
+      },
+      idKategori: const {'Alam': 1},
+    );
+    expect(w.kontak, '+62 812-3456-7890 (Balai TN Bromo)');
+
+    final d = DestinasiOffline.dariWisata(
+      w,
+      namaKategori: 'Alam',
+      rencana: const [],
+      diunduhPada: DateTime(2026, 12, 7),
+      diperbaruiPada: DateTime(2026, 12, 7),
+    );
+    final lagi = DestinasiOffline.fromJson(
+      jsonDecode(jsonEncode(d.toJson())) as Map<String, dynamic>,
+    );
+    expect(lagi.kontak, '+62 812-3456-7890 (Balai TN Bromo)');
+
+    // Arsip lama (sebelum ada kolom kontak) tetap terbaca.
+    final lama = Map<String, dynamic>.from(d.toJson())..remove('kontak');
+    expect(DestinasiOffline.fromJson(lama).kontak, '');
+  });
+
+  testWidgets('Info Offline menampilkan kontak pengelola tanpa internet', (
+    tester,
+  ) async {
+    await tester.runAsync(() => offline.unduhDestinasi(idBromo));
+    // Tulis kontak ke arsip, lalu baca ulang (seperti setelah refresh).
+    final arsip = Map<String, dynamic>.from(
+      PenyimpananLokal.bacaJson('offline_perjalanan_v1_1') as Map,
+    );
+    (arsip['destinasi'] as List).first['kontak'] = '+62 811-2233-4455';
+    await tester.runAsync(
+      () => PenyimpananLokal.simpanJson('offline_perjalanan_v1_1', arsip),
+    );
+    offline.bersihkan();
+    koneksi.atur(false);
+    server.mati = true;
+
+    await tester.pumpWidget(aplikasiBertema(Rute.infoOffline, idBromo));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('kontak-pengelola-offline')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('+62 811-2233-4455'), findsOneWidget);
+  });
+
+  // ---------------- Jadwal Rencana Perjalanan ----------------
+
+  testWidgets('jadwal Rencana Perjalanan tampil dan bisa dibuka saat offline', (
+    tester,
+  ) async {
+    final jadwal = RencanaRepository.instance;
+    late int idRencana;
+    await tester.runAsync(() async {
+      await offline.unduhDestinasi(idBromo);
+      final r = await jadwal.buat(
+        judul: 'Liburan Jawa Timur',
+        tanggalMulai: DateTime(2026, 12, 20),
+        jumlahHari: 2,
+      );
+      idRencana = r.id;
+      await jadwal.tambahKunjungan(
+        rencanaId: r.id,
+        hari: 2,
+        wisataId: idBromo,
+        namaWisata: 'TN Bromo Tengger Semeru',
+        lokasi: 'Jawa Timur',
+        fotoUtama: '',
+        hargaTiket: 350000,
+      );
+    });
+    koneksi.atur(false);
+    server.mati = true;
+
+    // Halaman Mode Offline: bagian jadwal + isi tiap hari.
+    await tester.pumpWidget(aplikasiBertema(Rute.modeOffline));
+    await tester.pumpAndSettle();
+    final tombolJadwal = find.byKey(ValueKey('buka-jadwal-offline-$idRencana'));
+    await tester.scrollUntilVisible(
+      tombolJadwal,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Jadwal Rencana Perjalanan'), findsOneWidget);
+    expect(find.text('Liburan Jawa Timur'), findsOneWidget);
+    expect(find.text('Hari 2: TN Bromo Tengger Semeru'), findsOneWidget);
+
+    // Buka Jadwal -> halaman jadwal lengkap, tanpa internet.
+    await tester.tap(tombolJadwal);
+    await tester.pumpAndSettle();
+    expect(find.text('Liburan Jawa Timur'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Info Offline destinasi menunjukkan hari kunjungannya di jadwal.
+    // (UniqueKey: aplikasi dibuat baru, bukan memakai ulang yang lama.)
+    await tester.pumpWidget(
+      KeyedSubtree(
+        key: UniqueKey(),
+        child: aplikasiBertema(Rute.infoOffline, idBromo),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final barisJadwal = find.byKey(
+      ValueKey('jadwal-info-offline-$idRencana-2'),
+    );
+    await tester.scrollUntilVisible(
+      barisJadwal,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Hari 2 •'), findsOneWidget);
+
+    await tester.runAsync(() => jadwal.hapus(idRencana));
   });
 }

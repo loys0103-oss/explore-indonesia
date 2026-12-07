@@ -33,6 +33,10 @@ class Wisata {
   final bool populer;
   final DateTime dibuatPada; // dipakai untuk "Wisata Terbaru"
 
+  /// Kontak pengelola (telepon/WhatsApp/email). Kosong = belum diisi admin.
+  /// Dipakai Mode Perjalanan Offline.
+  final String kontak;
+
   const Wisata({
     required this.id,
     required this.kategoriId,
@@ -54,6 +58,7 @@ class Wisata {
     this.label = const [],
     this.populer = false,
     required this.dibuatPada,
+    this.kontak = '',
   });
 
   factory Wisata.fromJson(Map<String, dynamic> json) => Wisata(
@@ -79,6 +84,7 @@ class Wisata {
     label: List<String>.from(json['label'] ?? const []),
     populer: json['populer'] == true || json['populer'] == 1,
     dibuatPada: keTanggal(json['created_at']),
+    kontak: (json['kontak'] as String?)?.trim() ?? '',
   );
 
   /// Membaca satu baris tabel `destinasi` dari API Laravel kita
@@ -135,6 +141,7 @@ class Wisata {
       // Tabel destinasi tidak punya tanggal dibuat. Nomor id dipakai sebagai
       // gantinya: id lebih besar = ditambahkan lebih baru ("Wisata Terbaru").
       dibuatPada: DateTime(2025).add(Duration(days: id)),
+      kontak: (json['kontak'] as String?)?.trim() ?? '',
     );
   }
 

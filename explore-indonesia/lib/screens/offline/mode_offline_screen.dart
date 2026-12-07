@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../data/auth_repository.dart';
 import '../../data/offline_repository.dart';
 import '../../data/pesanan_server_repository.dart';
+import '../../data/rencana_repository.dart';
 import '../../data/status_koneksi.dart';
 import '../../data/wisata_repository.dart';
 import '../../models/data_offline.dart';
 import '../../models/pesanan_server.dart';
+import '../../models/rencana_perjalanan.dart';
 import '../../models/wisata.dart';
 import '../../rute.dart';
 import '../../theme/app_colors.dart';
@@ -29,10 +31,12 @@ import 'lencana_status_tiket.dart';
 ///    tombol "Perbarui Data".
 /// 2. Destinasi tersimpan (Buka Informasi / Hapus Unduhan).
 /// 3. E-tiket tersimpan (Buka / Hapus).
+/// 3b. Jadwal Rencana Perjalanan (dari menu Rencana Perjalanan). Jadwal ini
+///     memang disimpan di perangkat, jadi selalu bisa dibuka tanpa internet.
 /// 4. Pilihan untuk diunduh (hanya saat online): destinasi + e-tiket milik
 ///    pengguna yang belum disimpan.
 ///
-/// Bagian 1–3 dibaca dari penyimpanan lokal, jadi tetap tampil tanpa internet.
+/// Bagian 1–3b dibaca dari penyimpanan lokal, jadi tetap tampil tanpa internet.
 class ModeOfflineScreen extends StatefulWidget {
   const ModeOfflineScreen({super.key});
 
@@ -174,6 +178,7 @@ class _ModeOfflineScreenState extends State<ModeOfflineScreen> {
   @override
   Widget build(BuildContext context) {
     final repo = OfflineRepository.instance;
+    final jadwal = RencanaRepository.instance;
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Mode Perjalanan Offline', 'Offline Travel Mode')),
@@ -185,9 +190,10 @@ class _ModeOfflineScreenState extends State<ModeOfflineScreen> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([repo, StatusKoneksi.instance]),
+        listenable: Listenable.merge([repo, StatusKoneksi.instance, jadwal]),
         builder: (context, _) {
           final online = StatusKoneksi.instance.online;
+          final daftarJadwal = jadwal.semua;
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppUkuran.tepiHalaman,
@@ -237,6 +243,25 @@ class _ModeOfflineScreenState extends State<ModeOfflineScreen> {
               else
                 for (final t in repo.tiket) ...[
                   _KartuTiket(tiket: t, onHapus: () => _hapusTiket(t)),
+                  const SizedBox(height: 12),
+                ],
+              const SizedBox(height: 12),
+
+              _Judul(
+                tr('Jadwal Rencana Perjalanan', 'Trip Plan Schedules'),
+                daftarJadwal.length,
+              ),
+              if (daftarJadwal.isEmpty)
+                _Kosong(
+                  ikon: Icons.map_outlined,
+                  teks: tr(
+                    'Belum ada jadwal. Buat di Profil > Rencana Perjalanan. Jadwal otomatis tersimpan di perangkat dan bisa dibuka tanpa internet.',
+                    'No schedules yet. Create one in Profile > Trip Plans. Schedules are saved on this device automatically and open without internet.',
+                  ),
+                )
+              else
+                for (final r in daftarJadwal) ...[
+                  _KartuJadwal(rencana: r),
                   const SizedBox(height: 12),
                 ],
               const SizedBox(height: 12),
@@ -409,8 +434,8 @@ class _KartuDestinasi extends StatelessWidget {
                     _BarisIkon(
                       Icons.event_note_outlined,
                       tr(
-                        '${d.rencana.length} rencana • $jumlahTiket e-tiket',
-                        '${d.rencana.length} plans • $jumlahTiket e-tickets',
+                        '${d.rencana.length} pesanan • $jumlahTiket e-tiket',
+                        '${d.rencana.length} bookings • $jumlahTiket e-tickets',
                       ),
                     ),
                   ],
@@ -547,6 +572,78 @@ class _KartuTiket extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Satu jadwal dari fitur Rencana Perjalanan & Anggaran: tanggal, isi tiap
+/// hari, dan tombol untuk membuka jadwal lengkapnya (bisa tanpa internet).
+class _KartuJadwal extends StatelessWidget {
+  const _KartuJadwal({required this.rencana});
+
+  final RencanaPerjalanan rencana;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = rencana;
+    return KartuPutih(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 20,
+                backgroundColor: AppColors.primerMuda,
+                child: Icon(Icons.map_outlined, color: AppColors.primer),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.judul, style: AppTeks.judulKartu),
+                    Text(
+                      tr(
+                        '${Format.tanggalPendek(r.tanggalMulai)} – ${Format.tanggalPendek(r.tanggalSelesai)} • ${r.jumlahHari} hari • ${r.jumlahOrang} orang',
+                        '${Format.tanggalPendek(r.tanggalMulai)} – ${Format.tanggalPendek(r.tanggalSelesai)} • ${r.jumlahHari} days • ${r.jumlahOrang} people',
+                      ),
+                      style: AppTeks.kecil,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (var hari = 1; hari <= r.jumlahHari; hari++)
+            _BarisIkon(
+              Icons.event_outlined,
+              tr(
+                'Hari $hari: ${_isiHari(r, hari, 'belum ada destinasi')}',
+                'Day $hari: ${_isiHari(r, hari, 'no destinations yet')}',
+              ),
+            ),
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            key: ValueKey('buka-jadwal-offline-${r.id}'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pushNamed(
+              context,
+              Rute.detailRencana,
+              arguments: r.id,
+            ),
+            icon: const Icon(Icons.calendar_month_outlined, size: 18),
+            label: Text(tr('Buka Jadwal', 'Open Schedule')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _isiHari(RencanaPerjalanan r, int hari, String kosong) {
+    final isi = r.kunjunganHari(hari);
+    return isi.isEmpty ? kosong : isi.map((k) => k.namaWisata).join(', ');
   }
 }
 

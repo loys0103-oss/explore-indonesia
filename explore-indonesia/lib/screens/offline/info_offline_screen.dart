@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/konten_bantuan.dart';
 import '../../data/offline_repository.dart';
+import '../../data/rencana_repository.dart';
 import '../../data/status_koneksi.dart';
 import '../../models/data_offline.dart';
 import '../../rute.dart';
@@ -10,6 +11,7 @@ import '../../theme/app_teks.dart';
 import '../../theme/app_ukuran.dart';
 import '../../utils/bahasa.dart';
 import '../../utils/format.dart';
+import '../../utils/salin.dart';
 import '../../widgets/gambar_wisata.dart';
 import '../../widgets/indikator_koneksi.dart';
 import '../../widgets/kartu_putih.dart';
@@ -92,7 +94,11 @@ class _InfoOfflineScreenState extends State<InfoOfflineScreen> {
   Widget build(BuildContext context) {
     final repo = OfflineRepository.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([repo, StatusKoneksi.instance]),
+      listenable: Listenable.merge([
+        repo,
+        StatusKoneksi.instance,
+        RencanaRepository.instance,
+      ]),
       builder: (context, _) {
         final d = repo.cariDestinasi(_id);
         final online = StatusKoneksi.instance.online;
@@ -189,27 +195,29 @@ class _InfoOfflineScreenState extends State<InfoOfflineScreen> {
         KartuPutih(
           judul: tr('Kontak Pengelola', 'Management Contact'),
           ikonJudul: Icons.support_agent_rounded,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr(
-                  'Kontak pengelola belum tersedia di data destinasi. Untuk bantuan, hubungi Pusat Bantuan Explore Indonesia:',
-                  'The management contact is not yet available in the destination data. For help, contact the Explore Indonesia Help Center:',
+          child: d.kontak.isNotEmpty
+              ? _KontakPengelola(kontak: d.kontak)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(
+                        'Kontak pengelola belum diisi admin untuk destinasi ini. Untuk bantuan, hubungi Pusat Bantuan Explore Indonesia:',
+                        'The admin has not added a management contact for this destination yet. For help, contact the Explore Indonesia Help Center:',
+                      ),
+                      style: AppTeks.jakarta(13, warna: AppColors.teks),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      KontenBantuan.emailContoh,
+                      style: AppTeks.jakarta(
+                        13.5,
+                        tebal: FontWeight.w700,
+                        warna: AppColors.primer,
+                      ),
+                    ),
+                  ],
                 ),
-                style: AppTeks.jakarta(13, warna: AppColors.teks),
-              ),
-              const SizedBox(height: 4),
-              SelectableText(
-                KontenBantuan.emailContoh,
-                style: AppTeks.jakarta(
-                  13.5,
-                  tebal: FontWeight.w700,
-                  warna: AppColors.primer,
-                ),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 12),
         KartuPutih(
@@ -222,7 +230,7 @@ class _InfoOfflineScreenState extends State<InfoOfflineScreen> {
         ),
         const SizedBox(height: 12),
         KartuPutih(
-          judul: tr('Rencana Perjalanan', 'Trip Plans'),
+          judul: tr('Pesanan Kunjungan', 'Visit Bookings'),
           ikonJudul: Icons.event_note_outlined,
           child: d.rencana.isEmpty
               ? Text(
@@ -238,6 +246,8 @@ class _InfoOfflineScreenState extends State<InfoOfflineScreen> {
                   ],
                 ),
         ),
+        const SizedBox(height: 12),
+        _JadwalDestinasi(destinasiId: d.id),
         const SizedBox(height: 12),
         KartuPutih(
           judul: tr('E-Tiket Tersimpan', 'Saved E-Tickets'),
@@ -319,6 +329,107 @@ class _InfoOfflineScreenState extends State<InfoOfflineScreen> {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// Kontak pengelola dari server (kolom `kontak` di tabel destinasi).
+class _KontakPengelola extends StatelessWidget {
+  const _KontakPengelola({required this.kontak});
+  final String kontak;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: SelectableText(
+            kontak,
+            key: const ValueKey('kontak-pengelola-offline'),
+            style: AppTeks.jakarta(
+              14,
+              tebal: FontWeight.w700,
+              warna: AppColors.navy,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: tr('Salin kontak', 'Copy contact'),
+          onPressed: () => salinTeks(
+            context,
+            kontak,
+            pesan: tr('Kontak disalin', 'Contact copied'),
+          ),
+          icon: const Icon(Icons.copy_rounded, color: AppColors.primer),
+        ),
+      ],
+    );
+  }
+}
+
+/// Jadwal Rencana Perjalanan (menu Rencana Perjalanan) yang memuat
+/// destinasi ini. Jadwal disimpan di perangkat, jadi bisa dibuka offline.
+class _JadwalDestinasi extends StatelessWidget {
+  const _JadwalDestinasi({required this.destinasiId});
+  final int destinasiId;
+
+  @override
+  Widget build(BuildContext context) {
+    final baris = [
+      for (final r in RencanaRepository.instance.semua)
+        for (final k in r.kunjungan)
+          if (k.wisataId == destinasiId) (rencana: r, hari: k.hari),
+    ];
+    return KartuPutih(
+      judul: tr('Jadwal Rencana Perjalanan', 'Trip Plan Schedule'),
+      ikonJudul: Icons.map_outlined,
+      child: baris.isEmpty
+          ? Text(
+              tr(
+                'Destinasi ini belum masuk jadwal Rencana Perjalanan. Tambahkan lewat tombol "Tambah ke Rencana" di halaman detail wisata.',
+                'This destination is not in any trip plan yet. Add it with "Add to Plan" on the destination page.',
+              ),
+              style: AppTeks.jakarta(13, warna: AppColors.teks),
+            )
+          : Column(
+              children: [
+                for (final b in baris)
+                  Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      key: ValueKey(
+                        'jadwal-info-offline-${b.rencana.id}-${b.hari}',
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.event_outlined,
+                        color: AppColors.primer,
+                      ),
+                      title: Text(
+                        b.rencana.judul,
+                        style: AppTeks.jakarta(
+                          14,
+                          tebal: FontWeight.w700,
+                          warna: AppColors.navy,
+                        ),
+                      ),
+                      subtitle: Text(
+                        tr(
+                          'Hari ${b.hari} • ${Format.tanggal(b.rencana.tanggalHari(b.hari))}',
+                          'Day ${b.hari} • ${Format.tanggal(b.rencana.tanggalHari(b.hari))}',
+                        ),
+                        style: AppTeks.kecil,
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        Rute.detailRencana,
+                        arguments: b.rencana.id,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }
