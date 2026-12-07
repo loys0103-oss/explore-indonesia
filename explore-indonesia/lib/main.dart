@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'data/penyimpanan_lokal.dart';
+import 'data/status_koneksi.dart';
 import 'rute.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'widgets/indikator_koneksi.dart';
 
 /// Titik awal aplikasi. Saat aplikasi dijalankan, fungsi main() dipanggil pertama.
 Future<void> main() async {
@@ -20,6 +22,11 @@ Future<void> main() async {
 
   // Buka "buku catatan" di browser (onboarding & sesi login).
   await PenyimpananLokal.siapkan();
+
+  // Mode Perjalanan Offline: pantau jaringan, dan sinkronkan data offline
+  // setiap kali internet kembali.
+  await StatusKoneksi.instance.mulai();
+  pasangSinkronSaatOnline();
 
   runApp(const ExploreIndonesiaApp());
 }
@@ -39,13 +46,16 @@ class ExploreIndonesiaApp extends StatelessWidget {
       debugShowCheckedModeBanner: false, // sembunyikan pita "DEBUG"
       theme: AppTheme.light,
       scrollBehavior: const _GeserJugaDenganMouse(),
+      // Pemberitahuan "koneksi sudah tersedia" bisa muncul di halaman mana pun.
+      scaffoldMessengerKey: kunciPesanGlobal,
       // builder membungkus SEMUA halaman dengan bingkai selebar HP.
       builder: (context, child) => ColoredBox(
         color: AppColors.garis,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: lebarMaksimum),
-            child: child,
+            // Pita "Anda Sedang Offline" hanya muncul saat tidak ada internet.
+            child: BingkaiOffline(child: child ?? const SizedBox.shrink()),
           ),
         ),
       ),

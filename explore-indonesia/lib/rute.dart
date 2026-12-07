@@ -4,6 +4,9 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/bantuan/pusat_bantuan_screen.dart';
 import 'screens/notifikasi/notifikasi_screen.dart';
+import 'screens/offline/e_tiket_offline_screen.dart';
+import 'screens/offline/info_offline_screen.dart';
+import 'screens/offline/mode_offline_screen.dart';
 import 'screens/pengaturan/bahasa_mata_uang_screen.dart';
 import 'screens/pesanan/detail_pesanan_screen.dart';
 import 'screens/pesanan/detail_pesanan_server_screen.dart';
@@ -96,6 +99,15 @@ class Rute {
   /// arguments: id rencana (int)
   static const detailRencana = '/rencana/detail';
 
+  // ---- Mode Perjalanan Offline ----
+  static const modeOffline = '/offline';
+
+  /// Info destinasi yang sudah diunduh. arguments: id destinasi (int)
+  static const infoOffline = '/offline/info';
+
+  /// Salinan e-tiket di perangkat. arguments: id pesanan (int)
+  static const eTiketOffline = '/offline/e-tiket';
+
   static Map<String, WidgetBuilder> get semua => {
     detail: (_) => const DetailWisataScreen(),
     tips: (_) => const TipsScreen(),
@@ -115,6 +127,9 @@ class Rute {
     bantuan: (_) => const PusatBantuanScreen(),
     rencana: (_) => const DaftarRencanaScreen(),
     detailRencana: (_) => const DetailRencanaScreen(),
+    modeOffline: (_) => const ModeOfflineScreen(),
+    infoOffline: (_) => const InfoOfflineScreen(),
+    eTiketOffline: (_) => const ETiketOfflineScreen(),
     splash: (_) => const SplashScreen(),
     onboarding: (_) => const OnboardingScreen(),
     login: (_) => const LoginScreen(),

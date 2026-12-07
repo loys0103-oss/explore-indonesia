@@ -24,6 +24,7 @@ import '../../widgets/keadaan_kosong.dart';
 import '../../widgets/lencana.dart';
 import '../../widgets/pesan_singkat.dart';
 import '../../widgets/tombol_favorit.dart';
+import '../../widgets/tombol_unduh_offline.dart';
 import 'widgets/galeri_foto.dart';
 import 'widgets/kartu_kuliner.dart';
 import 'widgets/peta_lokasi.dart';
@@ -381,6 +382,10 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
                     );
                   },
                 ),
+                const SizedBox(height: 14),
+
+                // ---- Mode Perjalanan Offline ----
+                TombolUnduhOffline(destinasiId: w.id),
                 const SizedBox(height: 24),
 
                 // ---- Tentang ----

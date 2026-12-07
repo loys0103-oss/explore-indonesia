@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../data/offline_repository.dart';
 import '../../data/pemesanan_repository.dart';
 import '../../data/pesanan_server_repository.dart';
 import '../../models/pesanan_server.dart';
+import '../../rute.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_teks.dart';
 import '../../theme/app_ukuran.dart';
@@ -12,6 +14,7 @@ import '../../utils/salin.dart';
 import '../../widgets/kartu_putih.dart';
 import '../../widgets/keadaan_kosong.dart';
 import '../../widgets/lencana.dart';
+import '../../widgets/pesan_singkat.dart';
 import '../../widgets/qr_demo.dart';
 
 /// E-Tiket dari server (Langkah 7 Bagian C). Argumen: [PesananServer].
@@ -81,7 +84,7 @@ class _ETiketServerScreenState extends State<ETiketServerScreen> {
                     onTombol: _cobaLagi,
                   );
                 }
-                return _Tiket(tiket: hasil.data!);
+                return _Tiket(tiket: hasil.data!, pesanan: _pesanan!);
               },
             ),
     );
@@ -89,8 +92,9 @@ class _ETiketServerScreenState extends State<ETiketServerScreen> {
 }
 
 class _Tiket extends StatelessWidget {
-  const _Tiket({required this.tiket});
+  const _Tiket({required this.tiket, required this.pesanan});
   final ETiketServer tiket;
+  final PesananServer pesanan;
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +208,78 @@ class _Tiket extends StatelessWidget {
           textAlign: TextAlign.center,
           style: AppTeks.kecil,
         ),
+        const SizedBox(height: 16),
+        _SimpanOffline(pesanan: pesanan),
       ],
+    );
+  }
+}
+
+/// Tombol Mode Perjalanan Offline: simpan salinan e-tiket ini di perangkat.
+class _SimpanOffline extends StatefulWidget {
+  const _SimpanOffline({required this.pesanan});
+  final PesananServer pesanan;
+
+  @override
+  State<_SimpanOffline> createState() => _SimpanOfflineState();
+}
+
+class _SimpanOfflineState extends State<_SimpanOffline> {
+  bool _menyimpan = false;
+
+  Future<void> _simpan() async {
+    setState(() => _menyimpan = true);
+    try {
+      await OfflineRepository.instance.simpanTiket(widget.pesanan);
+      if (mounted) {
+        tampilkanPesan(
+          context,
+          tr(
+            'E-tiket tersimpan. Bisa dibuka tanpa internet di Mode Perjalanan Offline.',
+            'E-ticket saved. Open it without internet in Offline Travel Mode.',
+          ),
+        );
+      }
+    } on OfflineException catch (e) {
+      if (mounted) tampilkanPesan(context, e.pesan, gagal: true);
+    } finally {
+      if (mounted) setState(() => _menyimpan = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: OfflineRepository.instance,
+      builder: (context, _) {
+        final tersimpan = OfflineRepository.instance.tiketTersimpan(
+          widget.pesanan.id,
+        );
+        if (_menyimpan) return const LinearProgressIndicator(minHeight: 6);
+        return tersimpan
+            ? OutlinedButton.icon(
+                onPressed: () => Navigator.pushNamed(
+                  context,
+                  Rute.eTiketOffline,
+                  arguments: widget.pesanan.id,
+                ),
+                icon: const Icon(Icons.offline_pin_rounded),
+                label: Text(
+                  tr(
+                    'Tersimpan untuk Offline • Buka',
+                    'Saved for Offline • Open',
+                  ),
+                ),
+              )
+            : FilledButton.tonalIcon(
+                key: const ValueKey('simpan-etiket-offline'),
+                onPressed: _simpan,
+                icon: const Icon(Icons.download_for_offline_outlined),
+                label: Text(
+                  tr('Download untuk Offline', 'Download for Offline'),
+                ),
+              );
+      },
     );
   }
 }

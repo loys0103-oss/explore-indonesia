@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/notifikasi_repository.dart';
+import '../../data/offline_repository.dart';
 import '../../data/pemesanan_repository.dart';
 import '../../data/pesanan_server_repository.dart';
 import '../../data/preferensi_repository.dart';
@@ -60,6 +61,7 @@ class ProfilScreen extends StatelessWidget {
     final notif = NotifikasiRepository.instance;
     final pref = PreferensiRepository.instance;
     final rencana = RencanaRepository.instance;
+    final offline = OfflineRepository.instance;
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -70,6 +72,7 @@ class ProfilScreen extends StatelessWidget {
         notif,
         pref,
         rencana,
+        offline,
       ]),
       builder: (context, _) {
         final p = auth.penggunaAktif;
@@ -198,6 +201,17 @@ class ProfilScreen extends StatelessWidget {
                       '$jumlahRencana plans',
                     ),
                     onTap: () => Navigator.pushNamed(context, Rute.rencana),
+                  ),
+                  _ItemMenu(
+                    ikon: Icons.download_for_offline_outlined,
+                    judul: tr('Mode Perjalanan Offline', 'Offline Travel Mode'),
+                    keterangan: offline.kosong
+                        ? null
+                        : tr(
+                            '${offline.destinasi.length + offline.tiket.length} tersimpan',
+                            '${offline.destinasi.length + offline.tiket.length} saved',
+                          ),
+                    onTap: () => Navigator.pushNamed(context, Rute.modeOffline),
                   ),
                 ],
               ),
