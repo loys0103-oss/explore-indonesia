@@ -4,6 +4,7 @@ import '../../data/api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../data/favorit_repository.dart';
 import '../../data/pesanan_server_repository.dart';
+import '../../data/rencana_repository.dart';
 import '../../data/wisata_repository.dart';
 import '../../models/aktivitas.dart';
 import '../../models/detail_wisata.dart';
@@ -26,6 +27,7 @@ import '../../widgets/tombol_favorit.dart';
 import 'widgets/galeri_foto.dart';
 import 'widgets/kartu_kuliner.dart';
 import 'widgets/peta_lokasi.dart';
+import '../rencana/widgets/lembar_tambah_ke_rencana.dart';
 import '../../utils/bahasa.dart';
 import '../../widgets/catatan_bahasa_asli.dart';
 
@@ -105,6 +107,37 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
       return;
     }
     Navigator.pushNamed(context, Rute.booking, arguments: d);
+  }
+
+  /// "Tambah ke Rencana": masukkan destinasi ini ke jadwal perjalanan.
+  /// [hargaTiket] = harga per orang yang sama dengan bilah "Pesan Tiket".
+  Future<void> _tambahKeRencana(DetailWisata d, int hargaTiket) async {
+    final rencana = await LembarTambahKeRencana.buka(
+      context,
+      wisata: d.wisata,
+      hargaTiket: hargaTiket,
+    );
+    if (rencana == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              '${d.wisata.nama} ditambahkan ke "${rencana.judul}"',
+              '${d.wisata.nama} added to "${rencana.judul}"',
+            ),
+          ),
+          action: SnackBarAction(
+            label: tr('Lihat', 'View'),
+            onPressed: () => Navigator.pushNamed(
+              context,
+              Rute.detailRencana,
+              arguments: rencana.id,
+            ),
+          ),
+        ),
+      );
   }
 
   /// "Bagikan": menyalin ringkasan destinasi ke clipboard, supaya bisa
@@ -316,6 +349,37 @@ class _DetailWisataScreenState extends State<DetailWisataScreen> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+
+                // ---- Tambah ke Rencana Perjalanan ----
+                ListenableBuilder(
+                  listenable: RencanaRepository.instance,
+                  builder: (context, _) {
+                    final sudahAda = RencanaRepository.instance.semua.any(
+                      (r) => r.berisiWisata(w.id),
+                    );
+                    return OutlinedButton.icon(
+                      key: const ValueKey('tambah-ke-rencana'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: () => _tambahKeRencana(d, hargaTiket),
+                      icon: Icon(
+                        sudahAda
+                            ? Icons.event_available
+                            : Icons.edit_calendar_outlined,
+                      ),
+                      label: Text(
+                        sudahAda
+                            ? tr(
+                                'Sudah di Rencana • Tambah Lagi',
+                                'In a Plan • Add Again',
+                              )
+                            : tr('Tambah ke Rencana', 'Add to Plan'),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 24),
 

@@ -10,6 +10,8 @@ import 'screens/pesanan/detail_pesanan_server_screen.dart';
 import 'screens/pesanan/pesanan_dibuat_screen.dart';
 import 'screens/profil/edit_profil_screen.dart';
 import 'screens/profil/pengaturan_akun_screen.dart';
+import 'screens/rencana/daftar_rencana_screen.dart';
+import 'screens/rencana/detail_rencana_screen.dart';
 import 'screens/booking/booking_screen.dart';
 import 'screens/booking/konfirmasi_screen.dart';
 import 'screens/detail/detail_wisata_screen.dart';
@@ -87,6 +89,13 @@ class Rute {
   static const bahasa = '/pengaturan/bahasa';
   static const bantuan = '/bantuan';
 
+  // ---- Rencana Perjalanan & Anggaran ----
+  /// Daftar semua rencana perjalanan.
+  static const rencana = '/rencana';
+
+  /// arguments: id rencana (int)
+  static const detailRencana = '/rencana/detail';
+
   static Map<String, WidgetBuilder> get semua => {
     detail: (_) => const DetailWisataScreen(),
     tips: (_) => const TipsScreen(),
@@ -104,6 +113,8 @@ class Rute {
     notifikasi: (_) => const NotifikasiScreen(),
     bahasa: (_) => const BahasaMataUangScreen(),
     bantuan: (_) => const PusatBantuanScreen(),
+    rencana: (_) => const DaftarRencanaScreen(),
+    detailRencana: (_) => const DetailRencanaScreen(),
     splash: (_) => const SplashScreen(),
     onboarding: (_) => const OnboardingScreen(),
     login: (_) => const LoginScreen(),

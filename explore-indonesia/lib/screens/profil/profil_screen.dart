@@ -6,6 +6,7 @@ import '../../data/notifikasi_repository.dart';
 import '../../data/pemesanan_repository.dart';
 import '../../data/pesanan_server_repository.dart';
 import '../../data/preferensi_repository.dart';
+import '../../data/rencana_repository.dart';
 import '../../models/status.dart';
 import '../../rute.dart';
 import '../../theme/app_colors.dart';
@@ -58,6 +59,7 @@ class ProfilScreen extends StatelessWidget {
     final favorit = FavoritRepository.instance;
     final notif = NotifikasiRepository.instance;
     final pref = PreferensiRepository.instance;
+    final rencana = RencanaRepository.instance;
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -67,6 +69,7 @@ class ProfilScreen extends StatelessWidget {
         favorit,
         notif,
         pref,
+        rencana,
       ]),
       builder: (context, _) {
         final p = auth.penggunaAktif;
@@ -82,6 +85,7 @@ class ProfilScreen extends StatelessWidget {
                   if (x.status == StatusPemesanan.selesai) x.wisataId,
               }.length;
         final jumlahFavorit = favorit.jumlah;
+        final jumlahRencana = rencana.semua.length;
         final belumDibaca = notif.jumlahBelumDibaca;
 
         return ListView(
@@ -185,6 +189,15 @@ class ProfilScreen extends StatelessWidget {
                       '$jumlahFavorit items',
                     ),
                     onTap: () => onPindahTab(UtamaScreen.tabFavorit),
+                  ),
+                  _ItemMenu(
+                    ikon: Icons.map_outlined,
+                    judul: tr('Rencana Perjalanan', 'Trip Plans'),
+                    keterangan: tr(
+                      '$jumlahRencana rencana',
+                      '$jumlahRencana plans',
+                    ),
+                    onTap: () => Navigator.pushNamed(context, Rute.rencana),
                   ),
                 ],
               ),
