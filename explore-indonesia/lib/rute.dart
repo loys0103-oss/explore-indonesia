@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'data/liburan_bersama_repository.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/bantuan/pusat_bantuan_screen.dart';
@@ -25,6 +26,12 @@ import 'screens/pembayaran/status_pembayaran_screen.dart';
 import 'screens/galeri_komponen_screen.dart';
 import 'screens/legal/terms_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
+import 'screens/liburan_bersama/biaya_rencana_screen.dart';
+import 'screens/liburan_bersama/buat_rencana_screen.dart';
+import 'screens/liburan_bersama/detail_rencana_screen.dart';
+import 'screens/liburan_bersama/gabung_rencana_screen.dart';
+import 'screens/liburan_bersama/rencana_saya_screen.dart';
+import 'screens/liburan_bersama/usulan_rencana_screen.dart';
 import 'screens/splash/splash_screen.dart';
 import 'screens/tips/tips_screen.dart';
 import 'screens/utama/utama_screen.dart';
@@ -108,7 +115,35 @@ class Rute {
   /// Salinan e-tiket di perangkat. arguments: id pesanan (int)
   static const eTiketOffline = '/offline/e-tiket';
 
+  // ---- Rencana Liburan Bersama (grup, voting, biaya bersama) ----
+  // Alamatnya memakai awalan /liburan-bersama supaya tidak bertabrakan
+  // dengan fitur Rencana Perjalanan (/rencana).
+
+  /// Daftar rencana liburan bersama yang saya ikuti (dari menu Profil).
+  static const liburanBersama = '/liburan-bersama';
+
+  static const buatLiburanBersama = '/liburan-bersama/buat';
+
+  /// arguments: id rencana (int)
+  static const detailLiburanBersama = '/liburan-bersama/detail';
+
+  /// arguments: kode undangan (String), boleh kosong.
+  /// Tautan undangan memakai alamat '/gabung/KODE' (lihat [buatRute]).
+  static const gabungLiburanBersama = '/liburan-bersama/gabung';
+
+  /// Usulan destinasi & voting. arguments: Rencana
+  static const usulanLiburanBersama = '/liburan-bersama/usulan';
+
+  /// Biaya bersama & pembagian biaya. arguments: Rencana (beserta anggota)
+  static const biayaLiburanBersama = '/liburan-bersama/biaya';
+
   static Map<String, WidgetBuilder> get semua => {
+    liburanBersama: (_) => const RencanaSayaScreen(),
+    buatLiburanBersama: (_) => const BuatRencanaScreen(),
+    detailLiburanBersama: (_) => const DetailLiburanBersamaScreen(),
+    gabungLiburanBersama: (_) => const GabungRencanaScreen(),
+    usulanLiburanBersama: (_) => const UsulanRencanaScreen(),
+    biayaLiburanBersama: (_) => const BiayaRencanaScreen(),
     detail: (_) => const DetailWisataScreen(),
     tips: (_) => const TipsScreen(),
     booking: (_) => const BookingScreen(),
@@ -148,10 +183,30 @@ class Rute {
   /// Kenapa? Sebelumnya aplikasi mengikuti alamat browser. Setelah membuka
   /// Galeri Komponen (alamat /#/galeri), setiap refresh/hot restart langsung
   /// membuka Galeri, bukan Splash.
-  static List<Route<dynamic>> ruteAwal(String _) => [
-    MaterialPageRoute(
-      builder: semua[splash]!,
-      settings: const RouteSettings(name: splash),
-    ),
-  ];
+  ///
+  /// Pengecualian kecil: TAUTAN UNDANGAN (/#/gabung/KODE). Aplikasi tetap
+  /// mulai dari Splash, tetapi kodenya disimpan dulu, lalu halaman Gabung
+  /// dibuka otomatis setelah pengguna sampai di Beranda (lihat UtamaScreen).
+  static List<Route<dynamic>> ruteAwal(String alamat) {
+    final kode = LiburanBersamaRepository.kodeDariAlamat(alamat);
+    if (kode != null) LiburanBersamaRepository.undanganTertunda = kode;
+    return [
+      MaterialPageRoute(
+        builder: semua[splash]!,
+        settings: const RouteSettings(name: splash),
+      ),
+    ];
+  }
+
+  /// Alamat yang tidak ada di [semua]. Dipakai saat tautan undangan
+  /// (/#/gabung/KODE) ditempel di Chrome ketika aplikasi SUDAH terbuka.
+  /// Alamat lain yang tidak dikenal -> null (Flutter menampilkan error).
+  static Route<dynamic>? buatRute(RouteSettings settings) {
+    final kode = LiburanBersamaRepository.kodeDariAlamat(settings.name);
+    if (kode == null) return null;
+    return MaterialPageRoute(
+      builder: (_) => GabungRencanaScreen(kode: kode),
+      settings: settings,
+    );
+  }
 }

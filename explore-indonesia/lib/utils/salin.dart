@@ -10,6 +10,17 @@ Future<void> salinTeks(
   String teks, {
   String pesan = 'Disalin ke clipboard',
 }) async {
-  await Clipboard.setData(ClipboardData(text: teks));
-  if (context.mounted) tampilkanPesan(context, pesan);
+  try {
+    await Clipboard.setData(ClipboardData(text: teks));
+    if (context.mounted) tampilkanPesan(context, pesan);
+  } on PlatformException {
+    // Browser kadang menolak akses clipboard. Jangan sampai aplikasi error.
+    if (context.mounted) {
+      tampilkanPesan(
+        context,
+        'Gagal menyalin. Salin teksnya secara manual.',
+        gagal: true,
+      );
+    }
+  }
 }

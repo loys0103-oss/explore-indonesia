@@ -5,6 +5,7 @@ import '../../data/favorit_repository.dart';
 import '../../data/notifikasi_repository.dart';
 import '../../data/pesanan_server_repository.dart';
 import '../../data/preferensi_repository.dart';
+import '../../data/liburan_bersama_repository.dart';
 import '../../models/filter_wisata.dart';
 import '../../models/wisata.dart';
 import '../../rute.dart';
@@ -77,6 +78,15 @@ class _UtamaScreenState extends State<UtamaScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.pushNamedAndRemoveUntil(context, Rute.login, (_) => false);
+      });
+    } else if (LiburanBersamaRepository.undanganTertunda != null) {
+      // Pengguna membuka tautan undangan sebelum login: setelah sampai di
+      // Beranda, langsung buka halaman Gabung dengan kode tersebut.
+      final kode = LiburanBersamaRepository.undanganTertunda;
+      LiburanBersamaRepository.undanganTertunda = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.pushNamed(context, Rute.gabungLiburanBersama, arguments: kode);
       });
     }
   }

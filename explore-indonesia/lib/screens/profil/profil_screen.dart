@@ -213,6 +213,11 @@ class ProfilScreen extends StatelessWidget {
                           ),
                     onTap: () => Navigator.pushNamed(context, Rute.modeOffline),
                   ),
+                  _ItemMenu(
+                    ikon: Icons.groups_2_outlined,
+                    judul: tr('Rencana Liburan Bersama', 'Group Trip Plans'),
+                    onTap: () => Navigator.pushNamed(context, Rute.liburanBersama),
+                  ),
                 ],
               ),
             ),
