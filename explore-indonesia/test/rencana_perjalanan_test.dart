@@ -135,8 +135,12 @@ void main() {
     expect(find.text('Rp 75.000'), findsWidgets); // tiket & total per orang
     expect(find.text('Sisa anggaran Rp 125.000 per orang'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Candi Contoh'), 200);
-    await tester.tap(find.byTooltip('Pindah ke bawah').first);
+    // Gulir sampai TOMBOLNYA terlihat (bukan hanya nama destinasinya),
+    // supaya tap tidak jatuh di luar layar.
+    final tombolTurun = find.byTooltip('Pindah ke bawah').first;
+    await tester.ensureVisible(tombolTurun);
+    await tester.pumpAndSettle();
+    await tester.tap(tombolTurun);
     await tester.pumpAndSettle();
     expect(
       repo.ambil(r.id)!.kunjunganHari(1).first.namaWisata,
