@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/rencana_perjalanan.dart';
 import 'auth_repository.dart';
 import 'penyimpanan_lokal.dart';
+import 'saran_jadwal.dart';
 
 /// "Petugas" yang mengurus Rencana Perjalanan & Anggaran.
 ///
@@ -187,7 +188,10 @@ class RencanaRepository extends ChangeNotifier {
     if (r == null) return;
     await perbarui(
       r.salinDengan(
-        kunjungan: [for (final k in r.kunjungan) if (k.id != kunjunganId) k],
+        kunjungan: [
+          for (final k in r.kunjungan)
+            if (k.id != kunjunganId) k,
+        ],
       ),
     );
   }
@@ -215,5 +219,13 @@ class RencanaRepository extends ChangeNotifier {
     daftar[i] = sehari[tujuan];
     daftar[j] = k;
     await perbarui(r.salinDengan(kunjungan: daftar));
+  }
+
+  /// Tombol "Saran Jadwal Otomatis": bagi ulang semua kunjungan ke
+  /// hari-hari perjalanan memakai [SaranJadwal]. Biaya & catatan tetap.
+  Future<void> terapkanSaranJadwal(int rencanaId) async {
+    final r = ambil(rencanaId);
+    if (r == null || r.kunjungan.isEmpty) return;
+    await perbarui(r.salinDengan(kunjungan: SaranJadwal.susun(r)));
   }
 }
