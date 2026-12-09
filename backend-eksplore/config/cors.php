@@ -11,6 +11,7 @@
  * - laptop itu sendiri: localhost, 127.0.0.1, [::1]
  * - alamat jaringan lokal (Wi-Fi rumah/kampus/hotspot):
  *   192.168.x.x, 10.x.x.x, 172.16.x.x – 172.31.x.x
+ * - alamat aplikasi online yang ditulis di variabel FRONTEND_URL (lihat bawah)
  * Situs lain di internet TIDAK diizinkan.
  *
  * Catatan: halaman admin tidak butuh CORS (satu alamat dengan API), dan API
@@ -21,7 +22,13 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['https://rats-genes-visible-highest.trycloudflare.com'],
+    // Alamat aplikasi yang sudah online (mis. https://nama-situs.netlify.app)
+    // diatur lewat variabel FRONTEND_URL di server (Railway), bukan di kode.
+    // Boleh lebih dari satu, dipisah koma. Tanpa garis miring "/" di akhir.
+    'allowed_origins' => array_values(array_filter(array_merge(
+        ['https://rats-genes-visible-highest.trycloudflare.com'],
+        array_map(fn ($alamat) => rtrim(trim($alamat), '/'), explode(',', (string) env('FRONTEND_URL', '')))
+    ))),
 
     'allowed_origins_patterns' => [
         '#^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$#',
