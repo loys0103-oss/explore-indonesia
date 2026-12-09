@@ -36,7 +36,11 @@ class Rencana {
     this.tanggalMulai,
     this.tanggalSelesai,
     this.anggota = const [],
+    this.destinasiTerpilih,
   });
+
+  /// Nama destinasi final yang ditetapkan pembuat (kosong = voting dibuka).
+  final String? destinasiTerpilih;
 
   final int id;
   final String nama;
@@ -65,6 +69,7 @@ class Rencana {
       for (final a in (j['anggota'] as List?) ?? const [])
         AnggotaRencana.dariJson(a as Map<String, dynamic>),
     ],
+    destinasiTerpilih: j['destinasi_terpilih'] as String?,
   );
 }
 
@@ -118,7 +123,15 @@ class UsulanDestinasi {
     required this.sayaMemilih,
     required this.pemilih,
     this.catatan,
+    this.terpilih = false,
+    this.votingDitutup = false,
   });
+
+  /// Usulan ini ditetapkan pembuat sebagai destinasi FINAL.
+  final bool terpilih;
+
+  /// Voting grup ini sudah ditutup (sudah ada destinasi final).
+  final bool votingDitutup;
 
   final int id;
   final int destinasiId;
@@ -164,6 +177,8 @@ class UsulanDestinasi {
       catatan: j['catatan'] as String?,
       jumlahSuara: (j['jumlah_suara'] as num?)?.toInt() ?? 0,
       sayaMemilih: j['saya_memilih'] == true,
+      terpilih: j['terpilih'] == true,
+      votingDitutup: j['voting_ditutup'] == true,
       pemilih: [
         for (final x in (j['pemilih'] as List?) ?? const [])
           ((x as Map)['nama'] as String?) ?? '-',
@@ -230,7 +245,12 @@ class SaldoAnggota {
     required this.sudahBayar,
     required this.bagian,
     required this.saldo,
+    this.sudahTransfer = 0,
   });
+
+  /// Bersih transfer yang sudah ditandai lunas:
+  /// plus = sudah mengirim uang, minus = sudah menerima uang.
+  final int sudahTransfer;
 
   final int penggunaId;
   final String nama;
@@ -252,6 +272,7 @@ class SaldoAnggota {
     sudahBayar: (j['sudah_bayar'] as num?)?.toInt() ?? 0,
     bagian: (j['bagian'] as num?)?.toInt() ?? 0,
     saldo: (j['saldo'] as num?)?.toInt() ?? 0,
+    sudahTransfer: (j['sudah_transfer'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -284,6 +305,46 @@ class Penyelesaian {
   }
 }
 
+/// Transfer yang sudah DITANDAI LUNAS: [dari] sudah mengirim [jumlah] ke [ke].
+class PelunasanRencana {
+  const PelunasanRencana({
+    required this.id,
+    required this.dariId,
+    required this.dari,
+    required this.keId,
+    required this.ke,
+    required this.jumlah,
+    required this.bisaDibatalkan,
+    this.dibuat,
+  });
+
+  final int id;
+  final int dariId;
+  final String dari;
+  final int keId;
+  final String ke;
+  final int jumlah;
+  final DateTime? dibuat;
+
+  /// Saya pengirim, penerima, atau pembuat grup -> boleh membatalkan.
+  final bool bisaDibatalkan;
+
+  factory PelunasanRencana.dariJson(Map<String, dynamic> j) {
+    final d = (j['dari'] as Map<String, dynamic>?) ?? const {};
+    final k = (j['ke'] as Map<String, dynamic>?) ?? const {};
+    return PelunasanRencana(
+      id: (j['id'] as num).toInt(),
+      dariId: (d['pengguna_id'] as num?)?.toInt() ?? 0,
+      dari: (d['nama'] as String?) ?? 'Mantan anggota',
+      keId: (k['pengguna_id'] as num?)?.toInt() ?? 0,
+      ke: (k['nama'] as String?) ?? 'Mantan anggota',
+      jumlah: (j['jumlah'] as num?)?.toInt() ?? 0,
+      dibuat: _tanggal(j['dibuat'])?.toLocal(),
+      bisaDibatalkan: j['bisa_dibatalkan'] == true,
+    );
+  }
+}
+
 /// Jawaban server untuk halaman Biaya Bersama: daftar + hasil pembagian.
 class RingkasanBiayaBersama {
   const RingkasanBiayaBersama({
@@ -293,7 +354,15 @@ class RingkasanBiayaBersama {
     required this.perOrang,
     required this.orang,
     required this.penyelesaian,
+    this.pelunasan = const [],
+    this.semuaLunas = false,
   });
+
+  /// Riwayat transfer yang sudah ditandai lunas (terbaru dulu).
+  final List<PelunasanRencana> pelunasan;
+
+  /// Ada pengeluaran, dan tidak ada lagi yang perlu transfer.
+  final bool semuaLunas;
 
   final List<PengeluaranRencana> daftar;
   final int total;
@@ -324,6 +393,11 @@ class RingkasanBiayaBersama {
         for (final x in (b['penyelesaian'] as List?) ?? const [])
           Penyelesaian.dariJson(x as Map<String, dynamic>),
       ],
+      pelunasan: [
+        for (final x in (j['pelunasan'] as List?) ?? const [])
+          PelunasanRencana.dariJson(x as Map<String, dynamic>),
+      ],
+      semuaLunas: b['semua_lunas'] == true,
     );
   }
 }

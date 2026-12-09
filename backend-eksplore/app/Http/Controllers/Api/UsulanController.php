@@ -22,6 +22,13 @@ use Illuminate\Validation\ValidationException;
  * - Pengusul tidak otomatis memilih usulannya sendiri.
  * - Daftar usulan diurutkan dari suara terbanyak, jadi urutan pertama
  *   adalah destinasi yang sedang unggul.
+ *
+ * Tetapkan destinasi (keputusan final):
+ * - Hanya PEMBUAT rencana yang bisa menetapkan satu usulan sebagai
+ *   destinasi terpilih. Setelah itu voting DITUTUP: tidak bisa memberi /
+ *   membatalkan suara, mengusulkan, atau menghapus usulan.
+ * - Pembuat bisa "Buka Voting Lagi" kalau grup berubah pikiran.
+ * - Usulan yang terpilih selalu ditaruh paling atas di daftar.
  */
 class UsulanController extends Controller
 {
@@ -45,6 +52,7 @@ class UsulanController extends Controller
     {
         $saya = $request->user()->id;
         $rencana = Rencana::untukAnggota($id, $saya);
+        $this->wajibTerbuka($rencana);
 
         $data = $request->validate([
             'destinasi_id' => ['required', 'integer'],
@@ -71,7 +79,7 @@ class UsulanController extends Controller
             'catatan' => filled($data['catatan'] ?? null) ? trim($data['catatan']) : null,
         ]);
 
-        return response()->json($this->satu($usulan->fresh(), $saya), 201);
+        return response()->json($this->satu($rencana, $usulan->fresh(), $saya), 201);
     }
 
     /**
@@ -83,6 +91,7 @@ class UsulanController extends Controller
         $saya = $request->user()->id;
         $rencana = Rencana::untukAnggota($id, $saya);
         $usulan = $this->usulanDi($rencana, $usulanId);
+        $this->wajibTerbuka($rencana);
 
         if ($usulan->pengusul_id !== $saya && $rencana->pembuat_id !== $saya) {
             abort(response()->json([
@@ -102,11 +111,13 @@ class UsulanController extends Controller
     public function pilih(Request $request, int $id, int $usulanId)
     {
         $saya = $request->user()->id;
-        $usulan = $this->usulanDi(Rencana::untukAnggota($id, $saya), $usulanId);
+        $rencana = Rencana::untukAnggota($id, $saya);
+        $usulan = $this->usulanDi($rencana, $usulanId);
+        $this->wajibTerbuka($rencana);
 
         SuaraUsulan::firstOrCreate(['usulan_id' => $usulan->id, 'pengguna_id' => $saya]);
 
-        return $this->satu($usulan, $saya);
+        return $this->satu($rencana, $usulan, $saya);
     }
 
     /**
@@ -116,14 +127,66 @@ class UsulanController extends Controller
     public function batalPilih(Request $request, int $id, int $usulanId)
     {
         $saya = $request->user()->id;
-        $usulan = $this->usulanDi(Rencana::untukAnggota($id, $saya), $usulanId);
+        $rencana = Rencana::untukAnggota($id, $saya);
+        $usulan = $this->usulanDi($rencana, $usulanId);
+        $this->wajibTerbuka($rencana);
 
         $usulan->suara()->where('pengguna_id', $saya)->delete();
 
-        return $this->satu($usulan, $saya);
+        return $this->satu($rencana, $usulan, $saya);
+    }
+
+    /**
+     * POST /api/akun/rencana/{id}/usulan/{usulanId}/tetapkan
+     * Menetapkan usulan ini sebagai destinasi final & menutup voting.
+     * Hanya pembuat rencana. Boleh dipanggil lagi untuk mengganti pilihan.
+     * Jawaban: daftar usulan terbaru (yang terpilih paling atas).
+     */
+    public function tetapkan(Request $request, int $id, int $usulanId)
+    {
+        $saya = $request->user()->id;
+        $rencana = Rencana::untukAnggota($id, $saya);
+        $usulan = $this->usulanDi($rencana, $usulanId);
+        $this->wajibPembuat($rencana, $saya, 'Hanya pembuat rencana yang bisa menetapkan destinasi.');
+
+        $rencana->update(['usulan_terpilih_id' => $usulan->id, 'ditetapkan' => now()]);
+
+        return $this->daftar($rencana, $saya);
+    }
+
+    /**
+     * DELETE /api/akun/rencana/{id}/tetapkan
+     * Membuka voting lagi (destinasi final dikosongkan). Hanya pembuat rencana.
+     */
+    public function bukaLagi(Request $request, int $id)
+    {
+        $saya = $request->user()->id;
+        $rencana = Rencana::untukAnggota($id, $saya);
+        $this->wajibPembuat($rencana, $saya, 'Hanya pembuat rencana yang bisa membuka voting lagi.');
+
+        $rencana->update(['usulan_terpilih_id' => null, 'ditetapkan' => null]);
+
+        return $this->daftar($rencana, $saya);
     }
 
     // ================================================================ bantuan
+
+    private function wajibPembuat(Rencana $rencana, int $saya, string $pesan): void
+    {
+        if ($rencana->pembuat_id !== $saya) {
+            abort(response()->json(['message' => $pesan], 403));
+        }
+    }
+
+    /** Setelah destinasi ditetapkan, usulan & suara tidak boleh diubah. */
+    private function wajibTerbuka(Rencana $rencana): void
+    {
+        if ($rencana->votingDitutup()) {
+            abort(response()->json([
+                'message' => 'Voting sudah ditutup karena destinasi sudah ditetapkan. Pembuat rencana bisa membuka voting lagi.',
+            ], 409));
+        }
+    }
 
     /** Usulan harus milik rencana ini; kalau tidak, 404. */
     private function usulanDi(Rencana $rencana, int $usulanId): UsulanDestinasi
@@ -136,23 +199,28 @@ class UsulanController extends Controller
         return $usulan;
     }
 
-    /** Semua usulan satu rencana: suara terbanyak dulu, lalu yang lebih lama. */
+    /**
+     * Semua usulan satu rencana: yang TERPILIH paling atas, lalu suara
+     * terbanyak, lalu yang lebih lama.
+     */
     private function daftar(Rencana $rencana, int $saya)
     {
         return $rencana->usulan()
             ->with(['destinasi', 'pengusul:id,nama', 'suara.pengguna:id,nama'])
             ->withCount('suara')
+            ->orderByRaw('case when id = ? then 0 else 1 end', [$rencana->usulan_terpilih_id ?? 0])
             ->orderByDesc('suara_count')
             ->orderBy('dibuat')
             ->orderBy('id')
             ->get()
-            ->map(fn (UsulanDestinasi $u) => $this->bentuk($u, $saya))
+            ->map(fn (UsulanDestinasi $u) => $this->bentuk($rencana, $u, $saya))
             ->values();
     }
 
-    private function satu(UsulanDestinasi $usulan, int $saya): array
+    private function satu(Rencana $rencana, UsulanDestinasi $usulan, int $saya): array
     {
         return $this->bentuk(
+            $rencana,
             $usulan->load(['destinasi', 'pengusul:id,nama', 'suara.pengguna:id,nama']),
             $saya,
         );
@@ -163,7 +231,7 @@ class UsulanController extends Controller
      * (cukup untuk kartu), nama pemilih ikut dikirim supaya anggota tahu
      * siapa saja yang sudah memilih.
      */
-    private function bentuk(UsulanDestinasi $u, int $saya): array
+    private function bentuk(Rencana $rencana, UsulanDestinasi $u, int $saya): array
     {
         // Urut sesuai siapa yang memilih lebih dulu (id makin besar = makin baru).
         $pemilih = $u->suara->sortBy('id')->values();
@@ -189,6 +257,10 @@ class UsulanController extends Controller
                 'nama' => $s->pengguna?->nama,
             ])->values(),
             'dibuat' => $u->dibuat?->toIso8601String(),
+            // Destinasi final yang ditetapkan pembuat rencana.
+            'terpilih' => $u->id === $rencana->usulan_terpilih_id,
+            // Voting ditutup (ada destinasi yang sudah ditetapkan).
+            'voting_ditutup' => $rencana->votingDitutup(),
         ];
     }
 }

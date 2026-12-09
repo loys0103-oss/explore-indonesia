@@ -433,10 +433,13 @@ class _KartuVoting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unggul = usulan.isNotEmpty && usulan.first.jumlahSuara > 0
-        ? usulan.first
-        : null;
-    final belumMemilih = usulan.isNotEmpty && !usulan.any((u) => u.sayaMemilih);
+    // Kalau sudah ditetapkan, server menaruh usulan terpilih paling atas.
+    final terpilih = usulan.isNotEmpty && usulan.first.terpilih ? usulan.first : null;
+    final unggul = terpilih ??
+        (usulan.isNotEmpty && usulan.first.jumlahSuara > 0 ? usulan.first : null);
+    final belumMemilih = terpilih == null &&
+        usulan.isNotEmpty &&
+        !usulan.any((u) => u.sayaMemilih);
 
     return KartuPutih(
       judul: tr('Pilih Destinasi', 'Choose a Destination'),
@@ -469,10 +472,30 @@ class _KartuVoting extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        tr('Sedang unggul', 'Currently leading'),
-                        style: AppTeks.inter(11.5, warna: AppColors.pudar),
-                      ),
+                      if (terpilih != null)
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 14,
+                              color: AppColors.sukses,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              tr('Destinasi terpilih', 'Chosen destination'),
+                              style: AppTeks.inter(
+                                11.5,
+                                tebal: FontWeight.w700,
+                                warna: AppColors.sukses,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Text(
+                          tr('Sedang unggul', 'Currently leading'),
+                          style: AppTeks.inter(11.5, warna: AppColors.pudar),
+                        ),
                       Text(
                         unggul.namaDestinasi,
                         style: AppTeks.jakarta(
@@ -482,10 +505,15 @@ class _KartuVoting extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        tr(
-                          '${unggul.jumlahSuara} dari $jumlahAnggota suara • ${usulan.length} usulan',
-                          '${unggul.jumlahSuara} of $jumlahAnggota votes • ${usulan.length} proposals',
-                        ),
+                        terpilih != null
+                            ? tr(
+                                'Voting ditutup • ${unggul.jumlahSuara} dari $jumlahAnggota suara',
+                                'Voting closed • ${unggul.jumlahSuara} of $jumlahAnggota votes',
+                              )
+                            : tr(
+                                '${unggul.jumlahSuara} dari $jumlahAnggota suara • ${usulan.length} usulan',
+                                '${unggul.jumlahSuara} of $jumlahAnggota votes • ${usulan.length} proposals',
+                              ),
                         style: AppTeks.inter(12, warna: AppColors.teks),
                       ),
                     ],
@@ -508,6 +536,8 @@ class _KartuVoting extends StatelessWidget {
           TombolUtama(
             label: usulan.isEmpty
                 ? tr('Usulkan Destinasi', 'Propose a Place')
+                : terpilih != null
+                ? tr('Lihat Hasil Voting', 'See Voting Results')
                 : tr('Lihat Usulan & Pilih', 'See Proposals & Vote'),
             ikon: Icons.arrow_forward,
             ikonDiKanan: true,

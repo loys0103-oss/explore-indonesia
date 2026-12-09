@@ -19,6 +19,11 @@ namespace App\Support;
  * belum bayar. Total Rp900.000 / 3 = Rp300.000 per orang.
  * Saldo: Sarah +300.000, Budi 0, Ivana -300.000 -> Ivana transfer ke Sarah.
  *
+ * Transfer yang sudah DITANDAI LUNAS ikut dihitung: yang mentransfer
+ * saldonya naik, yang menerima saldonya turun. Contoh di atas: setelah
+ * "Ivana -> Sarah Rp300.000" ditandai lunas, saldo keduanya jadi 0 dan
+ * daftar penyelesaian kosong (semua lunas).
+ *
  * Kelas ini tidak menyentuh database, jadi mudah dites.
  */
 class PembagianBiaya
@@ -27,8 +32,9 @@ class PembagianBiaya
      * @param  array<int, string>  $anggota  [pengguna_id => nama], urut sesuai bergabung
      * @param  array<int, array{pembayar_id:int, jumlah:int}>  $pengeluaran
      * @param  array<int, string>  $namaLain  nama pembayar yang sudah keluar dari grup
+     * @param  array<int, array{dari_id:int, ke_id:int, jumlah:int}>  $pelunasan  transfer yang sudah ditandai lunas
      */
-    public static function hitung(array $anggota, array $pengeluaran, array $namaLain = []): array
+    public static function hitung(array $anggota, array $pengeluaran, array $namaLain = [], array $pelunasan = []): array
     {
         $total = array_sum(array_column($pengeluaran, 'jumlah'));
         $n = count($anggota);
@@ -47,6 +53,14 @@ class PembagianBiaya
             $dibayar[$p['pembayar_id']] = ($dibayar[$p['pembayar_id']] ?? 0) + $p['jumlah'];
         }
 
+        // Transfer yang sudah lunas: + untuk yang mengirim, - untuk yang menerima.
+        $transfer = array_fill_keys(array_keys($dibayar), 0);
+        foreach ($pelunasan as $t) {
+            $transfer[$t['dari_id']] = ($transfer[$t['dari_id']] ?? 0) + $t['jumlah'];
+            $transfer[$t['ke_id']] = ($transfer[$t['ke_id']] ?? 0) - $t['jumlah'];
+            $dibayar += [$t['dari_id'] => 0, $t['ke_id'] => 0];
+        }
+
         // Langkah 2: saldo. Pembayar yang sudah keluar grup tidak punya bagian,
         // tetapi uang yang ia talangi tetap harus dikembalikan.
         $nama = $anggota + $namaLain;
@@ -58,16 +72,22 @@ class PembagianBiaya
                 'masih_anggota' => array_key_exists($id, $anggota),
                 'sudah_bayar' => $sudahBayar,
                 'bagian' => $bagian[$id] ?? 0,
-                'saldo' => $sudahBayar - ($bagian[$id] ?? 0),
+                // Bersih transfer lunas: + = sudah mengirim, - = sudah menerima.
+                'sudah_transfer' => $transfer[$id] ?? 0,
+                'saldo' => $sudahBayar - ($bagian[$id] ?? 0) + ($transfer[$id] ?? 0),
             ];
         }
+
+        $penyelesaian = self::penyelesaian($orang);
 
         return [
             'total' => $total,
             'jumlah_anggota' => $n,
             'per_orang' => $dasar,
             'orang' => $orang,
-            'penyelesaian' => self::penyelesaian($orang),
+            'penyelesaian' => $penyelesaian,
+            // Ada pengeluaran dan tidak ada lagi yang perlu transfer.
+            'semua_lunas' => $total > 0 && $penyelesaian === [],
         ];
     }
 

@@ -20,6 +20,7 @@ class Rencana extends Model
 
     protected $fillable = [
         'nama', 'tanggal_mulai', 'tanggal_selesai', 'kode_undangan', 'pembuat_id',
+        'usulan_terpilih_id', 'ditetapkan',
     ];
 
     protected function casts(): array
@@ -28,8 +29,22 @@ class Rencana extends Model
             'tanggal_mulai' => 'date:Y-m-d',
             'tanggal_selesai' => 'date:Y-m-d',
             'pembuat_id' => 'integer',
+            'usulan_terpilih_id' => 'integer',
             'dibuat' => 'datetime',
+            'ditetapkan' => 'datetime',
         ];
+    }
+
+    /** Usulan yang ditetapkan pembuat sebagai destinasi final (boleh kosong). */
+    public function usulanTerpilih(): BelongsTo
+    {
+        return $this->belongsTo(UsulanDestinasi::class, 'usulan_terpilih_id');
+    }
+
+    /** Voting ditutup = sudah ada destinasi yang ditetapkan. */
+    public function votingDitutup(): bool
+    {
+        return $this->usulan_terpilih_id !== null;
     }
 
     /**
@@ -68,6 +83,12 @@ class Rencana extends Model
     public function pengeluaran(): HasMany
     {
         return $this->hasMany(PengeluaranRencana::class, 'rencana_id');
+    }
+
+    /** Transfer antar-anggota yang sudah ditandai lunas. */
+    public function pelunasan(): HasMany
+    {
+        return $this->hasMany(PelunasanRencana::class, 'rencana_id');
     }
 
     /** Apakah pengguna ini anggota grup? (dipakai untuk menjaga API) */

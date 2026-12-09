@@ -23,6 +23,9 @@ import 'widgets/lembar_usulkan_destinasi.dart';
 /// - Urutan dari server: suara terbanyak di atas. Usulan teratas yang
 ///   punya suara diberi label "Unggul".
 /// - Usulan bisa dihapus oleh pengusulnya atau pembuat rencana.
+/// - PEMBUAT rencana bisa menekan "Tetapkan" pada satu usulan untuk
+///   menjadikannya destinasi final. Voting lalu ditutup (tombol suara,
+///   usulkan, dan hapus disembunyikan) sampai pembuat "Buka Voting Lagi".
 class UsulanRencanaScreen extends StatefulWidget {
   const UsulanRencanaScreen({super.key});
 
@@ -41,6 +44,95 @@ class _UsulanRencanaScreenState extends State<UsulanRencanaScreen> {
   final _sedangMemilih = <int>{};
 
   int? get _idSaya => AuthRepository.instance.penggunaAktif?.id;
+
+  /// Voting ditutup = sudah ada destinasi yang ditetapkan.
+  bool get _ditutup => _daftar.any((u) => u.votingDitutup);
+
+  /// Sedang mengirim "Tetapkan"/"Buka Voting Lagi".
+  bool _sibuk = false;
+
+  Future<void> _tetapkan(UsulanDestinasi u) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Tetapkan destinasi?', 'Set destination?')),
+        content: Text(
+          tr(
+            '${u.namaDestinasi} akan menjadi destinasi final rencana ini. Voting akan ditutup, dan kamu bisa membukanya lagi nanti.',
+            '${u.namaDestinasi} becomes the final destination. Voting will close; you can reopen it later.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('Batal', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.sukses),
+            child: Text(tr('Ya, Tetapkan', 'Yes, Set')),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    await _jalankan(
+      () => _repo.tetapkanDestinasi(_rencana!.id, u.id),
+      tr(
+        '${u.namaDestinasi} ditetapkan sebagai destinasi.',
+        '${u.namaDestinasi} set as the destination.',
+      ),
+    );
+  }
+
+  Future<void> _bukaLagi() async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Buka voting lagi?', 'Reopen voting?')),
+        content: Text(
+          tr(
+            'Destinasi final dibatalkan. Anggota bisa memberi suara dan mengusulkan destinasi lagi.',
+            'The final destination is cleared. Members can vote and propose again.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('Batal', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr('Buka Voting', 'Reopen')),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    await _jalankan(
+      () => _repo.bukaVotingLagi(_rencana!.id),
+      tr('Voting dibuka lagi.', 'Voting reopened.'),
+    );
+  }
+
+  Future<void> _jalankan(
+    Future<List<UsulanDestinasi>> Function() aksi,
+    String pesanBerhasil,
+  ) async {
+    setState(() => _sibuk = true);
+    try {
+      final hasil = await aksi();
+      if (!mounted) return;
+      setState(() => _daftar = hasil);
+      tampilkanPesan(context, pesanBerhasil);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      tampilkanPesan(context, e.pesan, gagal: true);
+      await _muat();
+    } finally {
+      if (mounted) setState(() => _sibuk = false);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -146,7 +238,7 @@ class _UsulanRencanaScreenState extends State<UsulanRencanaScreen> {
     final r = _rencana;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Usulan Destinasi', 'Destination Votes'))),
-      floatingActionButton: r == null || _memuat
+      floatingActionButton: r == null || _memuat || _ditutup
           ? null
           : FloatingActionButton.extended(
               onPressed: _usulkan,
@@ -188,7 +280,8 @@ class _UsulanRencanaScreenState extends State<UsulanRencanaScreen> {
       );
     }
 
-    final unggul = _daftar.first.jumlahSuara > 0 ? _daftar.first.id : null;
+    final ditutup = _ditutup;
+    final unggul = !ditutup && _daftar.first.jumlahSuara > 0 ? _daftar.first.id : null;
     return RefreshIndicator(
       onRefresh: _muat,
       child: ListView(
@@ -199,25 +292,113 @@ class _UsulanRencanaScreenState extends State<UsulanRencanaScreen> {
           96, // ruang untuk tombol "Usulkan Destinasi"
         ),
         children: [
-          Text(
-            tr(
-              'Tekan "Pilih" pada destinasi yang kamu suka. Kamu boleh memilih lebih dari satu.',
-              'Tap "Vote" on places you like. You can vote for more than one.',
+          if (ditutup)
+            _BannerDitutup(
+              namaDestinasi: _daftar.first.namaDestinasi,
+              sayaPembuat: r.sayaPembuat,
+              sibuk: _sibuk,
+              onBukaLagi: _bukaLagi,
+            )
+          else
+            Text(
+              r.sayaPembuat
+                  ? tr(
+                      'Tekan "Pilih" pada destinasi yang kamu suka. Setelah semua memilih, tekan "Tetapkan" untuk memutuskan destinasi final.',
+                      'Tap "Vote" on places you like. When everyone has voted, tap "Set" to decide the final destination.',
+                    )
+                  : tr(
+                      'Tekan "Pilih" pada destinasi yang kamu suka. Kamu boleh memilih lebih dari satu.',
+                      'Tap "Vote" on places you like. You can vote for more than one.',
+                    ),
+              style: AppTeks.jakarta(13.5, warna: AppColors.teks),
             ),
-            style: AppTeks.jakarta(13.5, warna: AppColors.teks),
-          ),
           const SizedBox(height: 14),
           for (final u in _daftar) ...[
             _KartuUsulan(
               usulan: u,
               jumlahAnggota: r.jumlahAnggota,
               unggul: u.id == unggul,
+              ditutup: ditutup,
               sedangMemilih: _sedangMemilih.contains(u.id),
-              bisaDihapus: u.pengusulId == _idSaya || r.sayaPembuat,
+              bisaDihapus: !ditutup && (u.pengusulId == _idSaya || r.sayaPembuat),
+              bisaDitetapkan: !ditutup && r.sayaPembuat,
+              sibuk: _sibuk,
               onPilih: () => _ubahSuara(u),
               onHapus: () => _hapus(u),
+              onTetapkan: () => _tetapkan(u),
             ),
             const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Kotak hijau di atas daftar saat destinasi sudah ditetapkan.
+class _BannerDitutup extends StatelessWidget {
+  const _BannerDitutup({
+    required this.namaDestinasi,
+    required this.sayaPembuat,
+    required this.sibuk,
+    required this.onBukaLagi,
+  });
+
+  final String namaDestinasi;
+  final bool sayaPembuat;
+  final bool sibuk;
+  final VoidCallback onBukaLagi;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.suksesMuda,
+        borderRadius: BorderRadius.circular(AppUkuran.sudutBesar),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: AppColors.sukses),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr(
+                    'Destinasi terpilih: $namaDestinasi',
+                    'Chosen destination: $namaDestinasi',
+                  ),
+                  style: AppTeks.jakarta(
+                    14.5,
+                    tebal: FontWeight.w700,
+                    warna: AppColors.sukses,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sayaPembuat
+                ? tr(
+                    'Voting sudah ditutup. Kalau grup berubah pikiran, buka voting lagi.',
+                    'Voting is closed. If the group changes its mind, reopen voting.',
+                  )
+                : tr(
+                    'Voting sudah ditutup oleh pembuat rencana.',
+                    'Voting was closed by the plan creator.',
+                  ),
+            style: AppTeks.inter(12.5, warna: AppColors.teks),
+          ),
+          if (sayaPembuat) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: sibuk ? null : onBukaLagi,
+              icon: const Icon(Icons.lock_open_rounded, size: 18),
+              label: Text(tr('Buka Voting Lagi', 'Reopen Voting')),
+            ),
           ],
         ],
       ),
@@ -230,19 +411,31 @@ class _KartuUsulan extends StatelessWidget {
     required this.usulan,
     required this.jumlahAnggota,
     required this.unggul,
+    required this.ditutup,
     required this.sedangMemilih,
     required this.bisaDihapus,
+    required this.bisaDitetapkan,
+    required this.sibuk,
     required this.onPilih,
     required this.onHapus,
+    required this.onTetapkan,
   });
 
   final UsulanDestinasi usulan;
   final int jumlahAnggota;
   final bool unggul;
+
+  /// Voting ditutup: tombol suara disembunyikan.
+  final bool ditutup;
   final bool sedangMemilih;
   final bool bisaDihapus;
+
+  /// Saya pembuat & voting masih dibuka -> tampilkan tombol "Tetapkan".
+  final bool bisaDitetapkan;
+  final bool sibuk;
   final VoidCallback onPilih;
   final VoidCallback onHapus;
+  final VoidCallback onTetapkan;
 
   @override
   Widget build(BuildContext context) {
@@ -257,8 +450,12 @@ class _KartuUsulan extends StatelessWidget {
         color: AppColors.putih,
         borderRadius: BorderRadius.circular(AppUkuran.sudutBesar),
         border: Border.all(
-          color: unggul ? AppColors.primer : AppColors.garis,
-          width: unggul ? 1.5 : 1,
+          color: u.terpilih
+              ? AppColors.sukses
+              : unggul
+              ? AppColors.primer
+              : AppColors.garis,
+          width: u.terpilih || unggul ? 1.5 : 1,
         ),
       ),
       child: Column(
@@ -273,6 +470,37 @@ class _KartuUsulan extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (u.terpilih)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.suksesMuda,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 13,
+                              color: AppColors.sukses,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              tr('Terpilih', 'Chosen'),
+                              style: AppTeks.inter(
+                                11,
+                                tebal: FontWeight.w700,
+                                warna: AppColors.sukses,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (unggul)
                       Container(
                         margin: const EdgeInsets.only(bottom: 4),
@@ -374,7 +602,11 @@ class _KartuUsulan extends StatelessWidget {
               value: bagian,
               minHeight: 8,
               backgroundColor: AppColors.abuBiru,
-              color: unggul ? AppColors.primer : AppColors.biruLaut,
+              color: u.terpilih
+                  ? AppColors.sukses
+                  : unggul
+                  ? AppColors.primer
+                  : AppColors.biruLaut,
             ),
           ),
           const SizedBox(height: 8),
@@ -405,14 +637,36 @@ class _KartuUsulan extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              _TombolSuara(
-                dipilih: u.sayaMemilih,
-                sedangMemuat: sedangMemilih,
-                onTap: onPilih,
-              ),
+              // Voting ditutup: suara tidak bisa diubah lagi.
+              if (!ditutup) ...[
+                const SizedBox(width: 10),
+                _TombolSuara(
+                  dipilih: u.sayaMemilih,
+                  sedangMemuat: sedangMemilih,
+                  onTap: onPilih,
+                ),
+              ],
             ],
           ),
+          // Khusus pembuat rencana: putuskan destinasi final.
+          if (bisaDitetapkan) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: sibuk ? null : onTetapkan,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.sukses,
+                  backgroundColor: AppColors.suksesMuda,
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.flag_rounded, size: 18),
+                label: Text(
+                  tr('Tetapkan sebagai Destinasi', 'Set as Destination'),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
