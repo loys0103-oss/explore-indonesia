@@ -13,6 +13,7 @@ import '../../widgets/keadaan_kosong.dart';
 import '../../widgets/pesan_singkat.dart';
 import 'widgets/kartu_anggaran.dart';
 import 'widgets/lembar_form_rencana.dart';
+import 'widgets/lembar_saran_jadwal.dart';
 import 'widgets/lembar_ubah_kunjungan.dart';
 
 /// Halaman jadwal satu rencana perjalanan:
@@ -32,10 +33,7 @@ class DetailRencanaScreen extends StatelessWidget {
     return arg is int ? arg : -1;
   }
 
-  Future<void> _hapusRencana(
-    BuildContext context,
-    RencanaPerjalanan r,
-  ) async {
+  Future<void> _hapusRencana(BuildContext context, RencanaPerjalanan r) async {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -133,9 +131,29 @@ class DetailRencanaScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 KartuAnggaran(rencana: r),
                 const SizedBox(height: 24),
-                Text(
-                  tr('Jadwal Harian', 'Daily Schedule'),
-                  style: AppTeks.judulBagian,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('Jadwal Harian', 'Daily Schedule'),
+                        style: AppTeks.judulBagian,
+                      ),
+                    ),
+                    // Saran jadwal otomatis baru berguna kalau ada >= 2
+                    // destinasi. Sebaris dengan judul supaya tidak
+                    // menambah tinggi halaman.
+                    if (r.kunjungan.length >= 2)
+                      TextButton.icon(
+                        key: const ValueKey('tombol-saran-jadwal'),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                        label: Text(tr('Saran Jadwal', 'Suggest')),
+                        onPressed: () =>
+                            LembarSaranJadwal.buka(context, rencana: r),
+                      ),
+                  ],
                 ),
                 Text(
                   tr(
@@ -170,7 +188,10 @@ class _InfoBaris extends StatelessWidget {
         Icon(ikon, size: 17, color: AppColors.primer),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(teks, style: AppTeks.jakarta(13.5, warna: AppColors.teks)),
+          child: Text(
+            teks,
+            style: AppTeks.jakarta(13.5, warna: AppColors.teks),
+          ),
         ),
       ],
     ),
@@ -286,11 +307,7 @@ class _BarisKunjungan extends StatelessWidget {
     final k = kunjungan;
     switch (aksi) {
       case _AksiKunjungan.atur:
-        await LembarUbahKunjungan.buka(
-          context,
-          rencana: rencana,
-          kunjungan: k,
-        );
+        await LembarUbahKunjungan.buka(context, rencana: rencana, kunjungan: k);
       case _AksiKunjungan.lihat:
         await Navigator.pushNamed(context, Rute.detail, arguments: k.wisataId);
       case _AksiKunjungan.hapus:
@@ -347,8 +364,7 @@ class _BarisKunjungan extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(k.namaWisata, style: AppTeks.subjudul),
-                if (k.lokasi.isNotEmpty)
-                  Text(k.lokasi, style: AppTeks.kecil),
+                if (k.lokasi.isNotEmpty) Text(k.lokasi, style: AppTeks.kecil),
                 const SizedBox(height: 4),
                 Text(
                   [
