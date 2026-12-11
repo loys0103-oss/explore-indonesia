@@ -75,6 +75,10 @@ Route::prefix('akun')->group(function () {
             ->whereNumber(['id', 'usulanId']);
         Route::delete('rencana/{id}/usulan/{usulanId}/suara', [UsulanController::class, 'batalPilih'])
             ->whereNumber(['id', 'usulanId']);
+        // Tetapkan destinasi final (menutup voting) / buka voting lagi. Khusus pembuat.
+        Route::post('rencana/{id}/usulan/{usulanId}/tetapkan', [UsulanController::class, 'tetapkan'])
+            ->whereNumber(['id', 'usulanId']);
+        Route::delete('rencana/{id}/tetapkan', [UsulanController::class, 'bukaLagi'])->whereNumber('id');
         // Rencana Liburan Bersama (Langkah 4: pengeluaran & pembagian biaya).
         Route::get('rencana/{id}/pengeluaran', [PengeluaranController::class, 'index'])->whereNumber('id');
         Route::post('rencana/{id}/pengeluaran', [PengeluaranController::class, 'store'])->whereNumber('id');
@@ -82,6 +86,10 @@ Route::prefix('akun')->group(function () {
             ->whereNumber(['id', 'pengeluaranId']);
         Route::delete('rencana/{id}/pengeluaran/{pengeluaranId}', [PengeluaranController::class, 'destroy'])
             ->whereNumber(['id', 'pengeluaranId']);
+        // Tandai transfer "siapa bayar ke siapa" sudah lunas / batalkan.
+        Route::post('rencana/{id}/pelunasan', [PengeluaranController::class, 'lunasi'])->whereNumber('id');
+        Route::delete('rencana/{id}/pelunasan/{pelunasanId}', [PengeluaranController::class, 'batalLunas'])
+            ->whereNumber(['id', 'pelunasanId']);
         // Undangan dibatasi 20 kali per menit, supaya kode tidak bisa ditebak
         // dengan mencoba berkali-kali.
         Route::middleware('throttle:20,1')->group(function () {

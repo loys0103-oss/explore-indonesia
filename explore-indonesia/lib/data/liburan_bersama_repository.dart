@@ -159,6 +159,22 @@ class LiburanBersamaRepository extends ChangeNotifier {
     return UsulanDestinasi.dariJson(json as Map<String, dynamic>);
   }
 
+  /// Menetapkan usulan sebagai destinasi FINAL & menutup voting
+  /// (khusus pembuat). Hasil: daftar usulan terbaru, yang terpilih di atas.
+  Future<List<UsulanDestinasi>> tetapkanDestinasi(int rencanaId, int usulanId) async =>
+      _daftarUsulan(
+        await ApiClient.kirim('/akun/rencana/$rencanaId/usulan/$usulanId/tetapkan'),
+      );
+
+  /// Membuka voting lagi (destinasi final dikosongkan, khusus pembuat).
+  Future<List<UsulanDestinasi>> bukaVotingLagi(int rencanaId) async =>
+      _daftarUsulan(await ApiClient.hapus('/akun/rencana/$rencanaId/tetapkan'));
+
+  static List<UsulanDestinasi> _daftarUsulan(Object? json) => [
+    for (final j in (json as List?) ?? const [])
+      UsulanDestinasi.dariJson(j as Map<String, dynamic>),
+  ];
+
   // ================================================== pengeluaran & biaya
 
   /// Daftar pengeluaran + hasil pembagian biaya.
@@ -195,6 +211,23 @@ class LiburanBersamaRepository extends ChangeNotifier {
   Future<RingkasanBiayaBersama> hapusPengeluaran(int rencanaId, int pengeluaranId) async =>
       RingkasanBiayaBersama.dariJson(
         await ApiClient.hapus('/akun/rencana/$rencanaId/pengeluaran/$pengeluaranId'),
+      );
+
+  /// Menandai transfer [p] ("siapa bayar ke siapa") sudah lunas.
+  /// Hanya pengirim atau penerimanya yang boleh.
+  Future<RingkasanBiayaBersama> tandaiLunas(int rencanaId, Penyelesaian p) async =>
+      RingkasanBiayaBersama.dariJson(
+        await ApiClient.kirim('/akun/rencana/$rencanaId/pelunasan', {
+          'dari_id': p.dariId,
+          'ke_id': p.keId,
+          'jumlah': p.jumlah,
+        }) as Map<String, dynamic>,
+      );
+
+  /// Membatalkan tanda lunas (mis. salah tekan).
+  Future<RingkasanBiayaBersama> batalkanLunas(int rencanaId, int pelunasanId) async =>
+      RingkasanBiayaBersama.dariJson(
+        await ApiClient.hapus('/akun/rencana/$rencanaId/pelunasan/$pelunasanId'),
       );
 
   static String? _teksTanggal(DateTime? t) => t == null

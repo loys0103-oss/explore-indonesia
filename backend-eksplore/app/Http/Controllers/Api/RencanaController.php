@@ -232,6 +232,8 @@ class RencanaController extends Controller
             'peran_saya' => $r->pembuat_id === $saya ? 'Pembuat' : 'Anggota',
             'jumlah_anggota' => $r->anggota_count ?? $r->anggota()->count(),
             'dibuat' => $r->dibuat?->toIso8601String(),
+            // Destinasi final yang ditetapkan pembuat (kosong = voting masih dibuka).
+            'destinasi_terpilih' => $r->usulanTerpilih?->destinasi?->nama,
         ];
     }
 

@@ -22,6 +22,8 @@ import 'widgets/lembar_catat_pengeluaran.dart';
 /// Isi halaman, dari atas:
 /// 1. Ringkasan: total pengeluaran & bagian per orang.
 /// 2. "Siapa bayar ke siapa": transfer yang perlu dilakukan supaya lunas.
+///    Pengirim/penerima bisa menekan "Tandai Lunas"; transfer yang sudah
+///    lunas pindah ke bagian "Sudah Lunas" (bisa dibatalkan).
 /// 3. Saldo tiap anggota: sudah bayar berapa, bagiannya berapa.
 /// 4. Riwayat pengeluaran. Ketuk untuk mengubah/menghapus (kalau boleh).
 ///
@@ -91,6 +93,94 @@ class _BiayaRencanaScreenState extends State<BiayaRencanaScreen> {
     );
   }
 
+  /// Sedang mengirim "Tandai Lunas"/"Batalkan" (tombol dimatikan sementara).
+  bool _sibuk = false;
+
+  /// Tandai transfer [p] sudah lunas, setelah pengguna yakin.
+  Future<void> _tandaiLunas(Penyelesaian p) async {
+    final dari = p.dariId == _idSaya ? tr('kamu', 'you') : p.dari;
+    final ke = p.keId == _idSaya ? tr('kamu', 'you') : p.ke;
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Tandai sudah lunas?', 'Mark as paid?')),
+        content: Text(
+          tr(
+            'Pastikan uang ${Format.rupiah(p.jumlah)} dari $dari ke $ke sudah benar-benar ditransfer. Semua anggota akan melihat tanda lunas ini.',
+            'Make sure ${Format.rupiah(p.jumlah)} from $dari to $ke has really been transferred. All members will see it as paid.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('Batal', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.sukses),
+            child: Text(tr('Ya, Sudah Lunas', 'Yes, Paid')),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    await _jalankan(
+      () => _repo.tandaiLunas(_rencana!.id, p),
+      tr('Ditandai lunas.', 'Marked as paid.'),
+    );
+  }
+
+  /// Batalkan tanda lunas [l] (mis. salah tekan).
+  Future<void> _batalkanLunas(PelunasanRencana l) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Batalkan tanda lunas?', 'Undo paid mark?')),
+        content: Text(
+          tr(
+            'Transfer ${Format.rupiah(l.jumlah)} dari ${l.dari} ke ${l.ke} akan kembali muncul sebagai belum dibayar.',
+            'The ${Format.rupiah(l.jumlah)} transfer from ${l.dari} to ${l.ke} will show as unpaid again.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('Tidak', 'No')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.bahaya),
+            child: Text(tr('Batalkan', 'Undo')),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    await _jalankan(
+      () => _repo.batalkanLunas(_rencana!.id, l.id),
+      tr('Tanda lunas dibatalkan.', 'Paid mark removed.'),
+    );
+  }
+
+  Future<void> _jalankan(
+    Future<RingkasanBiayaBersama> Function() aksi,
+    String pesanBerhasil,
+  ) async {
+    setState(() => _sibuk = true);
+    try {
+      final hasil = await aksi();
+      if (!mounted) return;
+      setState(() => _biaya = hasil);
+      tampilkanPesan(context, pesanBerhasil);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      tampilkanPesan(context, e.pesan, gagal: true);
+      await _muat(); // angka mungkin sudah berubah oleh anggota lain
+    } finally {
+      if (mounted) setState(() => _sibuk = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -151,7 +241,13 @@ class _BiayaRencanaScreenState extends State<BiayaRencanaScreen> {
         children: [
           _KartuTotal(biaya: b),
           const SizedBox(height: 14),
-          _KartuPenyelesaian(biaya: b, idSaya: _idSaya),
+          _KartuPenyelesaian(
+            biaya: b,
+            idSaya: _idSaya,
+            sibuk: _sibuk,
+            onTandaiLunas: _tandaiLunas,
+            onBatalkan: _batalkanLunas,
+          ),
           const SizedBox(height: 14),
           _KartuSaldo(biaya: b, idSaya: _idSaya),
           const SizedBox(height: 14),
@@ -215,11 +311,21 @@ class _KartuTotal extends StatelessWidget {
   }
 }
 
-/// "Siapa bayar ke siapa" supaya semua lunas.
+/// "Siapa bayar ke siapa" supaya semua lunas, plus riwayat "Sudah Lunas".
 class _KartuPenyelesaian extends StatelessWidget {
-  const _KartuPenyelesaian({required this.biaya, required this.idSaya});
+  const _KartuPenyelesaian({
+    required this.biaya,
+    required this.idSaya,
+    required this.sibuk,
+    required this.onTandaiLunas,
+    required this.onBatalkan,
+  });
+
   final RingkasanBiayaBersama biaya;
   final int idSaya;
+  final bool sibuk;
+  final ValueChanged<Penyelesaian> onTandaiLunas;
+  final ValueChanged<PelunasanRencana> onBatalkan;
 
   @override
   Widget build(BuildContext context) {
@@ -227,32 +333,73 @@ class _KartuPenyelesaian extends StatelessWidget {
     return KartuPutih(
       judul: tr('Siapa Bayar ke Siapa', 'Who Pays Whom'),
       ikonJudul: Icons.swap_horiz_rounded,
-      child: daftar.isEmpty
-          ? Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.sukses),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (daftar.isEmpty)
+            _KotakBeres(semuaLunas: biaya.semuaLunas)
+          else
+            for (final p in daftar)
+              _BarisTransfer(
+                penyelesaian: p,
+                idSaya: idSaya,
+                sibuk: sibuk,
+                onTandaiLunas: () => onTandaiLunas(p),
+              ),
+          if (biaya.pelunasan.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              tr('Sudah Lunas', 'Already Paid'),
+              style: AppTeks.jakarta(13, tebal: FontWeight.w700, warna: AppColors.navy),
+            ),
+            const SizedBox(height: 8),
+            for (final l in biaya.pelunasan)
+              _BarisLunas(
+                pelunasan: l,
+                idSaya: idSaya,
+                sibuk: sibuk,
+                onBatalkan: () => onBatalkan(l),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pesan saat tidak ada lagi yang perlu transfer.
+class _KotakBeres extends StatelessWidget {
+  const _KotakBeres({required this.semuaLunas});
+  final bool semuaLunas;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.suksesMuda,
+        borderRadius: BorderRadius.circular(AppUkuran.sudutSedang),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle_rounded, color: AppColors.sukses),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              semuaLunas
+                  ? tr(
+                      'Semua biaya sudah beres 🎉 Tidak ada lagi yang perlu transfer.',
+                      'All costs settled 🎉 No more transfers needed.',
+                    )
+                  : tr(
                       'Semua sudah impas. Tidak ada yang perlu transfer.',
                       'All settled. No transfers needed.',
                     ),
-                    style: AppTeks.inter(13, warna: AppColors.teks),
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                for (final p in daftar)
-                  _BarisTransfer(
-                    penyelesaian: p,
-                    libatkanSaya: p.dariId == idSaya || p.keId == idSaya,
-                    idSaya: idSaya,
-                  ),
-              ],
+              style: AppTeks.inter(13, warna: AppColors.sukses),
             ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -260,17 +407,20 @@ class _KartuPenyelesaian extends StatelessWidget {
 class _BarisTransfer extends StatelessWidget {
   const _BarisTransfer({
     required this.penyelesaian,
-    required this.libatkanSaya,
     required this.idSaya,
+    required this.sibuk,
+    required this.onTandaiLunas,
   });
 
   final Penyelesaian penyelesaian;
-  final bool libatkanSaya;
   final int idSaya;
+  final bool sibuk;
+  final VoidCallback onTandaiLunas;
 
   @override
   Widget build(BuildContext context) {
     final p = penyelesaian;
+    final libatkanSaya = p.dariId == idSaya || p.keId == idSaya;
     final dari = p.dariId == idSaya ? tr('Kamu', 'You') : p.dari;
     final ke = p.keId == idSaya ? tr('kamu', 'you') : p.ke;
     return Container(
@@ -280,36 +430,138 @@ class _BarisTransfer extends StatelessWidget {
         color: libatkanSaya ? AppColors.aksenMuda : AppColors.latarLembut,
         borderRadius: BorderRadius.circular(AppUkuran.sudutSedang),
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AvatarPengguna(nama: p.dari, ukuran: 32),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: dari,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: tr(' bayar ke ', ' pays ')),
+                      TextSpan(
+                        text: ke,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  style: AppTeks.inter(13, warna: AppColors.navy),
+                ),
+              ),
+              Text(
+                Format.rupiah(p.jumlah),
+                style: AppTeks.jakarta(
+                  14,
+                  tebal: FontWeight.w700,
+                  warna: libatkanSaya ? AppColors.aksenTua : AppColors.navy,
+                ),
+              ),
+            ],
+          ),
+          // Hanya pengirim atau penerima yang bisa menandai lunas.
+          if (libatkanSaya) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: sibuk ? null : onTandaiLunas,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.sukses,
+                  foregroundColor: AppColors.putih,
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: Text(tr('Tandai Lunas', 'Mark as Paid')),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu transfer yang sudah lunas: ✅ nama, jumlah, tanggal, [Batalkan].
+class _BarisLunas extends StatelessWidget {
+  const _BarisLunas({
+    required this.pelunasan,
+    required this.idSaya,
+    required this.sibuk,
+    required this.onBatalkan,
+  });
+
+  final PelunasanRencana pelunasan;
+  final int idSaya;
+  final bool sibuk;
+  final VoidCallback onBatalkan;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = pelunasan;
+    final dari = l.dariId == idSaya ? tr('Kamu', 'You') : l.dari;
+    final ke = l.keId == idSaya ? tr('kamu', 'you') : l.ke;
+    final tanggal = l.dibuat;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+      decoration: BoxDecoration(
+        color: AppColors.suksesMuda,
+        borderRadius: BorderRadius.circular(AppUkuran.sudutSedang),
+      ),
       child: Row(
         children: [
-          AvatarPengguna(nama: p.dari, ukuran: 32),
+          const Icon(Icons.check_circle_rounded, color: AppColors.sukses, size: 22),
           const SizedBox(width: 10),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
                   TextSpan(
-                    text: dari,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    children: [
+                      TextSpan(
+                        text: dari,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: tr(' → ', ' → ')),
+                      TextSpan(
+                        text: ke,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: '  ${Format.rupiah(l.jumlah)}'),
+                    ],
                   ),
-                  TextSpan(text: tr(' bayar ke ', ' pays ')),
-                  TextSpan(
-                    text: ke,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
+                  style: AppTeks.inter(13, warna: AppColors.navy),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tanggal == null
+                      ? tr('Lunas', 'Paid')
+                      : tr(
+                          'Lunas · ${Format.tanggalJam(tanggal)}',
+                          'Paid · ${Format.tanggalJam(tanggal)}',
+                        ),
+                  style: AppTeks.inter(12, warna: AppColors.sukses),
+                ),
+              ],
+            ),
+          ),
+          if (l.bisaDibatalkan)
+            TextButton(
+              onPressed: sibuk ? null : onBatalkan,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.bahaya,
+                visualDensity: VisualDensity.compact,
               ),
-              style: AppTeks.inter(13, warna: AppColors.navy),
+              child: Text(tr('Batalkan', 'Undo')),
             ),
-          ),
-          Text(
-            Format.rupiah(p.jumlah),
-            style: AppTeks.jakarta(
-              14,
-              tebal: FontWeight.w700,
-              warna: libatkanSaya ? AppColors.aksenTua : AppColors.navy,
-            ),
-          ),
         ],
       ),
     );
@@ -352,9 +604,21 @@ class _KartuSaldo extends StatelessWidget {
                       ),
                       Text(
                         tr(
-                          'Bayar ${Format.rupiah(o.sudahBayar)} • Bagian ${Format.rupiah(o.bagian)}',
-                          'Paid ${Format.rupiah(o.sudahBayar)} • Share ${Format.rupiah(o.bagian)}',
-                        ),
+                              'Bayar ${Format.rupiah(o.sudahBayar)} • Bagian ${Format.rupiah(o.bagian)}',
+                              'Paid ${Format.rupiah(o.sudahBayar)} • Share ${Format.rupiah(o.bagian)}',
+                            ) +
+                            // Transfer yang sudah ditandai lunas.
+                            (o.sudahTransfer > 0
+                                ? tr(
+                                    ' • Sudah transfer ${Format.rupiah(o.sudahTransfer)}',
+                                    ' • Sent ${Format.rupiah(o.sudahTransfer)}',
+                                  )
+                                : o.sudahTransfer < 0
+                                ? tr(
+                                    ' • Sudah terima ${Format.rupiah(-o.sudahTransfer)}',
+                                    ' • Received ${Format.rupiah(-o.sudahTransfer)}',
+                                  )
+                                : ''),
                         style: AppTeks.inter(11.5, warna: AppColors.pudar),
                       ),
                     ],
